@@ -1,6 +1,6 @@
 # Chapter 8: Steering the Running Loop
 
-*Harness Engineering 101, Part II — Running Long.
+*Harness Engineering 101, Part II: Running Long.
 [Series index](./) · [Prev](07-subagents.md) ·
 [Next: Background Work and Time](09-background-work-and-time.md)*
 
@@ -24,7 +24,8 @@ harness needs a way to talk to the brain *while the loop runs*.
 
 **The patch:** the harness writes messages into the array itself, on the
 user channel, clearly labeled as coming from the machinery rather than the
-person. Claude Code calls these **system reminders**, and this chapter is
+person. Coding agents such as Claude Code call these **system reminders**,
+and this chapter is
 about that mechanism and its most useful special case, the todo list.
 
 ## The injection mechanism
@@ -80,8 +81,8 @@ turn out to be "enqueue a reminder."
 
 ## What production harnesses steer with
 
-To keep this concrete, here are some real reminders. Claude Code injects,
-among others:
+To keep this concrete, here are the kinds of reminders a production coding
+agent injects:
 
 - **File-change notices.** A watcher detects that an open file changed on
   disk; next round, the model is told which file, and that its cached
@@ -104,8 +105,7 @@ world and the brain's text-only world.
 
 ## The todo list: self-steering
 
-The most instructive reminder in production harnesses is one the model
-writes *to itself*.
+The most instructive reminder to study is one the model writes *to itself*.
 
 Give the agent a `todo_write` tool: "maintain your task list; update
 statuses as you work." The tool's implementation stores a small list in
@@ -120,13 +120,18 @@ subject to the same context rot as everything else. Keeping the list
 outside the model turns the plan from a fading memory into a standing
 input. Step seven no longer depends on attention reaching back to step one;
 the list is *right there*, recent and short. The same mechanism gives the
-user a live progress display for free. Those checkbox lists you see in
-Claude Code are the steering system itself, shown on screen.
+user a live progress display for free. The checkbox lists you see in some
+coding agents are the steering system itself, shown on screen.
 
 I find this pattern neat and clean. The harness doesn't make the model
-smarter here; it gives the model a *whiteboard* and keeps that whiteboard
-in view. A lot of harness
-engineering works the same way.
+smarter here; it gives the model a *whiteboard* and keeps that whiteboard in
+view. A lot of harness engineering works the same way.
+
+One caution before you build it: measure whether your models use the list.
+Current frontier models often keep their plan without it. In One Code I
+ended up turning the task list off by default, because in my test sessions
+no model was using it. The pattern is still worth knowing, and it is the
+cleanest example of self-steering I have.
 
 ## Steering the other brain: OpenAI's developer role
 
@@ -136,7 +141,9 @@ messages from the application author, with authority above the user's and
 below the platform's. If you are targeting OpenAI models, mid-conversation
 harness guidance can ride as a developer message instead of a tagged block
 inside a user message. That is the same idea this chapter built by
-convention, made an official part of the wire format.
+convention, made an official part of the wire format. Anthropic has since
+added the same thing: its newer models accept `system` messages in the
+middle of a conversation, with placement rules of their own.
 
 There are two caveats, and the first is the one chapter 2 keeps insisting
 on: the roles' authority ordering is *trained* behavior, and nothing
@@ -186,4 +193,4 @@ but real work has slow builds, long test suites, and things worth checking
 every hour. The loop needs to let work outlive the turn, and the brain
 needs an alarm clock.
 
-*[Next: Chapter 9 — Background Work and Time](09-background-work-and-time.md)*
+*[Next: Chapter 9: Background Work and Time](09-background-work-and-time.md)*

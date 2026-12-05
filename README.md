@@ -2,7 +2,7 @@
 
 *The LLM is the brain. The harness is the body.*
 
-*Version 1.1, October 2026.*
+*Version 1.2, December 2026.*
 
 > AI usage disclosure: I drafted every chapter myself, from what I learned
 > building
@@ -37,7 +37,7 @@ introduction is on the [book's landing page](src/README.md).
 Every chapter has the same shape: the failure, the minimal patch, what the
 patch costs.
 
-### Part I — The Wire (nothing is magic)
+### Part I: The Wire (nothing is magic)
 
 | # | Chapter | The failure it patches |
 |---|---------|------------------------|
@@ -47,7 +47,7 @@ patch costs.
 | 4 | [The Agent Loop](src/04-the-agent-loop.md) | One tool call isn't enough |
 | 5 | [Caching: Why Order Matters](src/05-caching.md) | Resending the array gets expensive |
 
-### Part II — Running Long (the array under pressure)
+### Part II: Running Long (the array under pressure)
 
 | # | Chapter | The failure it patches |
 |---|---------|------------------------|
@@ -56,7 +56,7 @@ patch costs.
 | 8 | [Steering the Running Loop](src/08-steering.md) | The brain drifts mid-task |
 | 9 | [Background Work and Time](src/09-background-work-and-time.md) | The loop is synchronous; the world isn't |
 
-### Part III — The Ecosystem (naming what you already understand)
+### Part III: The Ecosystem (naming what you already understand)
 
 | # | Chapter | The failure it patches |
 |---|---------|------------------------|
@@ -64,7 +64,7 @@ patch costs.
 | 11 | [Extending the Body: MCP, Skills, Deferred Loading, Hooks](src/11-extending-the-body.md) | Capabilities don't fit in the array |
 | 12 | [Debugging the Array](src/12-debugging-the-array.md) | You can't fix the prompt you can't see |
 
-### Part IV — Trust, Domains, and Data
+### Part IV: Trust, Domains, and Data
 
 | # | Chapter | The failure it patches |
 |---|---------|------------------------|
@@ -76,7 +76,7 @@ patch costs.
 
 - [Build Your Own](src/16-epilogue-build-your-own.md): the complete toy harness, annotated
 
-### Appendix — Advanced Topics
+### Appendix: Advanced Topics
 
 Standalone pieces. Read them when you need them.
 
@@ -84,6 +84,7 @@ Standalone pieces. Read them when you need them.
 - [B. Worktrees and Isolation](src/appendix-b-worktrees-and-isolation.md): giving parallel agents separate copies of the world
 - [C. Modes and Plan Mode](src/appendix-c-modes-and-plan-mode.md): harness-enforced operating states (coding-specific)
 - [D. Retries, Rate Limits, and Streaming](src/appendix-d-retries-rate-limits-streaming.md): the unglamorous plumbing, plus how streaming works on the wire
+- [Sources](src/sources.md): the outside papers and documentation pages the chapters link
 
 ## Repository layout
 

@@ -10,7 +10,7 @@ Fifteen chapters ago I claimed that an agent is a while loop around a chat
 completion, and that everything else is a patch with a reason. To close,
 let's walk through
 [`harness/harness.py`](https://github.com/IsuruMaduranga/harness-engineering-101/blob/main/src/harness/harness.py):
-298 lines, zero dependencies, every patch from the series, and runnable
+317 lines, zero dependencies, every patch from the series, and runnable
 against a real model right now.
 
 ```bash
@@ -73,11 +73,14 @@ several chapters intersect in one line:
 Each of these exercises is a real feature from production harnesses, sized
 for an evening:
 
-1. **Watch the money** (ch. 5). Log `cache_read_input_tokens` per round to
-   a file, then deliberately break caching: add `time.time()` to the system
-   prompt. Watch the vital sign flatline. Fix it, add a second
-   `cache_control` breakpoint on the last message of each request, and
-   measure the difference on a 20-round task.
+1. **Watch the money** (ch. 5). Log `cache_read_input_tokens` per round to a
+   file. Add a second `cache_control` breakpoint on the last message of each
+   request and run a 20-round task, so the cache reads grow with the
+   conversation. (A provider caches nothing below a minimum prefix size, and
+   the toy's fixed prefix is small. If the number stays at zero in the first
+   rounds, that is why. The provider's documentation gives the minimum.)
+   Then deliberately break caching: add `time.time()` to the system prompt
+   and watch the vital sign flatline.
 2. **Compaction** (ch. 6). When the array's token estimate crosses a
    threshold, side-call the model for a structured summary, rebuild
    `messages` as [summary + last 10 messages], and keep going. Then give
@@ -109,9 +112,9 @@ remembered grants (ch. 13, Appendix C), streaming for the human's sake
 the array (ch. 12). None of these will change the skeleton. I have built
 this same shape three times at production scale: MI Copilot, the Ballerina
 copilot (WSO2 BI Copilot), and
-[One Code](https://github.com/IsuruMaduranga/one-code), a from-scratch
-rebuild of Claude Code's behavior on another runtime and the full-size
-version of the skeleton here. The skeleton you are holding is genuinely the
+[One Code](https://github.com/IsuruMaduranga/one-code), a Claude
+Code-compatible agent built from scratch on another runtime, and the
+full-size version of the skeleton here. The skeleton you are holding is genuinely the
 one under all three: an array, a loop, a dispatch table, a queue, and a
 gate.
 

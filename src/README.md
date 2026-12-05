@@ -2,7 +2,7 @@
 
 *The LLM is the brain. The harness is the body.*
 
-*By [Isuru Wijesiri](https://isuruwijesiri.com). Version 1.1, October 2026.*
+*By [Isuru Wijesiri](https://isuruwijesiri.com). Version 1.2, December 2026.*
 
 > AI usage disclosure: I drafted every chapter myself, from what I learned
 > building the projects described below. I used Claude Code and One Code to reorder each
@@ -40,7 +40,8 @@ That chat assistant is now a full agent. I now build its sibling,
 [WSO2 BI Copilot](https://wso2.com/integration-platform/docs/saas/editor/copilot),
 which does the same job in the Ballerina programming language.
 I also built [One Code](https://github.com/IsuruMaduranga/one-code), a
-from-scratch rebuild of Claude Code on the open-source pi harness. Many of
+Claude Code-compatible coding agent that I built from scratch on the
+open-source pi harness. Many of
 the failures in this book happened to me in one of those three projects.
 
 So every chapter has the same shape: the failure, the minimal patch, and what
@@ -56,7 +57,7 @@ uses no frameworks: you see each patch in plain code.
 
 ## Reading order
 
-### Part I — The Wire (nothing is magic)
+### Part I: The Wire (nothing is magic)
 
 | # | Chapter | The failure it patches |
 |---|---------|------------------------|
@@ -66,7 +67,7 @@ uses no frameworks: you see each patch in plain code.
 | 4 | [The Agent Loop](04-the-agent-loop.md) | One tool call isn't enough |
 | 5 | [Caching: Why Order Matters](05-caching.md) | Resending the array gets expensive |
 
-### Part II — Running Long (the array under pressure)
+### Part II: Running Long (the array under pressure)
 
 | # | Chapter | The failure it patches |
 |---|---------|------------------------|
@@ -75,7 +76,7 @@ uses no frameworks: you see each patch in plain code.
 | 8 | [Steering the Running Loop](08-steering.md) | The brain drifts mid-task |
 | 9 | [Background Work and Time](09-background-work-and-time.md) | The loop is synchronous; the world isn't |
 
-### Part III — The Ecosystem (naming what you already understand)
+### Part III: The Ecosystem (naming what you already understand)
 
 | # | Chapter | The failure it patches |
 |---|---------|------------------------|
@@ -83,7 +84,7 @@ uses no frameworks: you see each patch in plain code.
 | 11 | [Extending the Body: MCP, Skills, Deferred Loading, Hooks](11-extending-the-body.md) | Capabilities don't fit in the array |
 | 12 | [Debugging the Array](12-debugging-the-array.md) | You can't fix the prompt you can't see |
 
-### Part IV — Trust, Domains, and Data
+### Part IV: Trust, Domains, and Data
 
 | # | Chapter | The failure it patches |
 |---|---------|------------------------|
@@ -97,7 +98,7 @@ uses no frameworks: you see each patch in plain code.
 |---|---------|---|
 | E | [Build Your Own](16-epilogue-build-your-own.md) | The complete toy harness, annotated |
 
-### Appendix — Advanced Topics
+### Appendix: Advanced Topics
 
 Standalone pieces. Read them when you need them.
 
@@ -105,6 +106,7 @@ Standalone pieces. Read them when you need them.
 - [B. Worktrees and Isolation](appendix-b-worktrees-and-isolation.md): giving parallel agents separate copies of the world
 - [C. Modes and Plan Mode](appendix-c-modes-and-plan-mode.md): harness-enforced operating states (coding-specific)
 - [D. Retries, Rate Limits, and Streaming](appendix-d-retries-rate-limits-streaming.md): the unglamorous plumbing, plus how streaming works on the wire
+- [Sources](sources.md): the outside papers and documentation pages the chapters link
 
 ## The toy harness
 
@@ -129,7 +131,7 @@ how a patch looks at production scale.
 ## Out of scope
 
 This book does not cover training or fine-tuning models, terminal UI
-implementation, provider billing, or OAuth plumbing. It is about the body, not
+implementation, provider billing beyond what caching costs, or OAuth plumbing. It is about the body, not
 about growing a brain.
 
 ## License

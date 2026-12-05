@@ -1,6 +1,6 @@
 # Appendix A: One Harness, Many Brains
 
-*Harness Engineering 101, Appendix — Advanced Topics.
+*Harness Engineering 101, Appendix: Advanced Topics.
 [Series index](./)*
 
 ---
@@ -29,7 +29,7 @@ site:
 |---|---|---|
 | Main loop | open-ended, multi-step, judgment | frontier |
 | Subagent: search/verify errands | narrow, factual, tool-driven | mid-tier |
-| Safety classifier (ch. 13) | narrow but adversarial | small + fast, verified |
+| Safety classifier (ch. 13) | narrow but adversarial | a step below the main model, verified |
 | Compaction summaries (ch. 6) | reading comprehension, structure | mid-tier |
 | Recaps, status lines, labels | cosmetic | smallest available |
 | Web page → answer extraction | reading comprehension | small/mid |
@@ -56,10 +56,9 @@ rule now is to route
 *down* for jobs whose output you can verify cheaply or whose failure is
 cosmetic, and to stay *up* for anything whose report the main loop will
 trust blindly (chapter 7's whole design is that the parent cannot check
-the child's work). One Code applies this rule on its own. When the session
-runs on a mid-tier or frontier model, the subagent model it picks
-automatically is never below mid-tier, and it never picks the smallest
-models.
+the child's work). One Code applies this rule on its own. It picks the
+cheapest model whose measured capability is within a set gap of the
+session's model, and it never picks the smallest models.
 
 ## Prompt tiers: the body adapts to the brain
 
@@ -76,11 +75,12 @@ on frontier models and on cheap local ones), the request itself is tiered:
   adds worked examples and firmer procedural scaffolding; the low-tier
   prompt is close to a checklist. The policies are the same; only the
   level of instruction changes.
-- **Tool set tiers.** Frontier models are happy driving everything through
-  a shell (chapter 14's terminal argument is *almost* true up there).
-  Weaker models do measurably better with dedicated `grep`/`find`/`ls`
-  tools whose schemas constrain them, so those tools activate only on
-  lower tiers. Structure goes up as capability drops.
+- **Tool set tiers.** The tool list can change with the tier too, but test
+  before you believe it. I used to switch on dedicated `grep`/`find`/`ls`
+  tools for the lower tiers, on the theory that tight schemas help weak
+  models. When I measured it, small models searched no better with those
+  tools than through the shell, so I removed that tier. Treat every piece of
+  scaffolding for weak models as a guess to test, model by model.
 - **Steering density.** Reminders that a frontier model treats as noise
   are what a small model depends on. The reminder queue (chapter 8) can
   carry tier-dependent traffic.

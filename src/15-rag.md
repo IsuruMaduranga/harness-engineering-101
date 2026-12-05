@@ -1,8 +1,8 @@
 # Chapter 15: RAG Was a Harness Pattern All Along
 
-*Harness Engineering 101, Part IV — Trust, Domains, and Data.
+*Harness Engineering 101, Part IV: Trust, Domains, and Data.
 [Series index](./) · [Prev](14-coding-agents.md) ·
-[Next: Epilogue — Build Your Own](16-epilogue-build-your-own.md)*
+[Next: Epilogue: Build Your Own](16-epilogue-build-your-own.md)*
 
 ---
 
@@ -12,8 +12,9 @@ frozen at a cutoff. Your company wiki, your codebase, and yesterday's
 support tickets aren't in the weights, and (chapter 6) they're too big to
 paste into the array whole.
 
-Around 2023 the standard answer to this got a name, an ecosystem, and a
-scary-looking body of research: **RAG**, Retrieval-Augmented Generation.
+The standard answer got its name in [a 2020 research paper](https://arxiv.org/abs/2005.11401): **RAG**,
+Retrieval-Augmented Generation. Around 2023 it grew an ecosystem and a
+scary-looking body of research.
 Vector databases, embeddings, chunking strategies, and then the long list of
 types: naive RAG, advanced RAG, hybrid RAG, graph RAG, corrective RAG,
 self-RAG, re-ranking pipelines. There are entire conference tracks on it. If
@@ -42,7 +43,8 @@ def rag_answer(question):
 
 This is chapter 6's memory-file injection, with a search step choosing
 what to inject. There is no loop, no tools, no agent. RAG predates all of
-them; it was invented for the GPT-3.5-era chatbot, where the model got
+them; it became the standard pattern for the GPT-3.5-era chatbot, where the
+model got
 exactly one shot at the array, so the harness had to guess, up front,
 everything the model might need. Call this the **push** model: the body
 guesses what's needed and stuffs it into the array.
@@ -93,12 +95,12 @@ pass missed.
 
 ```mermaid
 flowchart TD
-    subgraph push [PUSH — classic RAG]
+    subgraph push [PUSH, classic RAG]
         Q1[question] --> S1[harness searches, guesses top-5]
         S1 --> A1[array: chunks + question]
         A1 --> M1[model answers, one shot]
     end
-    subgraph pull [PULL — agentic retrieval]
+    subgraph pull [PULL, agentic retrieval]
         Q2[question] --> M2[model reasons]
         M2 -->|tool: search 'refund policy'| R1[results]
         R1 --> M3[model reads, refines]
@@ -174,4 +176,4 @@ The epilogue puts all the pieces together by walking through the complete
 toy harness: fifteen chapters in about 300 lines of Python that you can
 run, break, and rebuild.
 
-*[Next: Epilogue — Build Your Own](16-epilogue-build-your-own.md)*
+*[Next: Epilogue: Build Your Own](16-epilogue-build-your-own.md)*

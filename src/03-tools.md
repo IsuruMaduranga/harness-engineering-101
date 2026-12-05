@@ -1,6 +1,6 @@
 # Chapter 3: Tools: JSON Mapped to Functions
 
-*Harness Engineering 101, Part I — The Wire.
+*Harness Engineering 101, Part I: The Wire.
 [Series index](./) · [Prev](02-the-brain.md) ·
 [Next: The Agent Loop](04-the-agent-loop.md)*
 
@@ -101,9 +101,9 @@ chapter 1's loop with one new block type, and nothing about the wire
 changed.
 
 The model produces clean, schema-matching JSON because, as chapter 2
-explained, it was RL-trained on millions of tool-call examples. You are not
-parsing free text and hoping. Modern providers even guarantee the arguments
-parse as JSON. (In the GPT-3.5 days, we begged the model in the prompt to
+explained, it was RL-trained on a huge number of tool-call examples. You are
+not parsing free text and hoping. With strict mode switched on, providers
+even guarantee the arguments match your schema. (In the GPT-3.5 days, we begged the model in the prompt to
 "respond ONLY with JSON" and wrote regex fallbacks for when it apologized
 first. Function calling moved that trick into training, and that is the
 entire difference.)
@@ -135,15 +135,16 @@ def execute_tool(name, args):                        # NEW: the dispatch
         if name == "run_command":
             out = subprocess.run(args["command"], shell=True,
                                  capture_output=True, text=True, timeout=60)
-            return out.stdout + out.stderr
+            status = f"\n[exit {out.returncode}]" if out.returncode else ""
+            return out.stdout + out.stderr + status      # a failure must be visible
         return f"ERROR: unknown tool {name}"
     except Exception as e:
         return f"ERROR: {e}"                         # errors go BACK to the model
 ```
 
 And `call_llm` now sends `"tools": TOOLS` in the body. The whole patch is a
-menu and a dispatch table from names to functions. "Tool" sounds like
-infrastructure, but it is a dict lookup.
+menu and a dispatch from names to functions. "Tool" sounds like
+infrastructure, but it is an `if` on a name.
 
 One detail in `execute_tool` matters more than it looks: it catches
 exceptions and returns an error *string* instead of raising. That error
@@ -184,9 +185,9 @@ Production agents expose a tool that looks like this:
 The implementation renders the question, waits for input, and returns the
 answer as an ordinary tool result. That is **human-in-the-loop** at its
 simplest. The person is one more thing the body can consult, on the same
-wire format as the filesystem. Claude Code's multiple-choice question
-dialogs are exactly this tool, with no special mechanism or separate
-channel. The model learned when to ask a person the same way it learned when
+wire format as the filesystem. The multiple-choice question dialogs you see
+in coding agents such as Claude Code work this way, with no special
+mechanism or separate channel. The model learned when to ask a person the same way it learned when
 to read a file.
 
 There is a second, more important place humans enter the loop: approval.
@@ -209,8 +210,9 @@ decision, not a tool, and it gets its own chapter (13).
 > conversation, and bills you for the tokens. The array you get back shows
 > the tool round already resolved. The contract is the same, but the
 > provider's body did the work, with limbs you did not build. The tradeoff
-> is control: you cannot gate, log, or modify a server-side tool call, and
-> your permission system (chapter 13) never sees it. It's convenient for
+> is control: you cannot gate, log, or modify a server-side tool call while
+> it runs, and your permission system (chapter 13) never sees it. The most
+> you get is a limit set in the request, such as a list of allowed domains. It's convenient for
 > search; think twice before accepting it for anything that touches your
 > systems.
 
@@ -227,4 +229,4 @@ result, and act again, without a human pressing enter between steps. That
 is the next failure. The loop that fixes it has a grand name, but it is four
 lines of code.
 
-*[Next: Chapter 4 — The Agent Loop](04-the-agent-loop.md)*
+*[Next: Chapter 4: The Agent Loop](04-the-agent-loop.md)*

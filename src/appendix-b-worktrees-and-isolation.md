@@ -1,6 +1,6 @@
 # Appendix B: Worktrees and Isolation
 
-*Harness Engineering 101, Appendix — Advanced Topics.
+*Harness Engineering 101, Appendix: Advanced Topics.
 [Series index](./)*
 
 ---
@@ -24,7 +24,8 @@ For coding agents the mechanism already exists in git. A **worktree**
 same repository in another directory, sharing the object store, so
 creating one is fast and cheap, unlike a full clone. Each agent gets:
 
-- its own directory (no file-level races),
+- its own directory (no file-level races, as long as its tools stay inside
+  it),
 - its own branch (its work is a named, reviewable, revertable unit),
 - the shared history (chapter 13's recoverability, per agent).
 
@@ -37,8 +38,9 @@ child failed or went wrong, removal is the whole cleanup: the main tree
 never saw a byte of the mess. An unchanged worktree can be deleted
 automatically, while a changed one can be kept for review.
 
-Claude Code exposes exactly this as an option on its Agent tool and as
-`EnterWorktree` for the main session; [One Code](https://github.com/IsuruMaduranga/one-code) implements the same. The
+Claude Code offers this as an option when it starts a subagent, and for the
+main session; [One Code](https://github.com/IsuruMaduranga/one-code)
+implements the same. The
 design choice worth noting in both is that isolation is *opt-in per task*,
 because worktrees have a cost (below), and read-only errands don't need them.
 

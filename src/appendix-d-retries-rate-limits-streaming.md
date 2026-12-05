@@ -1,6 +1,6 @@
 # Appendix D: Retries, Rate Limits, and Streaming
 
-*Harness Engineering 101, Appendix — Advanced Topics.
+*Harness Engineering 101, Appendix: Advanced Topics.
 [Series index](./)*
 
 ---
@@ -75,8 +75,8 @@ Two wrinkles worth knowing before you meet them:
   you nothing for tool *execution*: you must wait for
   `content_block_stop` anyway. What it buys is display: showing the user
   which tool is being called while the arguments are still arriving. Never
-  execute from a partially assembled call; that is the appendix's earlier
-  rule (partial output is not output) in its sharpest form.
+  execute from a partially assembled call. Partial output is not output, and
+  the next section comes back to that rule.
 - **Streaming stops being optional as requests grow.** The operational
   surprise is that providers enforce timeouts on non-streaming
   requests, and a big-context, long-output call (exactly what agents make)
@@ -127,9 +127,7 @@ retry the whole thing" the right architecture and not a waste.
 **Long requests need long timeouts, and one more distinction.** A
 frontier model thinking hard over a big array can legitimately take
 minutes; a timeout tuned for REST APIs will kill healthy requests. Set
-generous ceilings (streaming helps here operationally: first-token
-latency is your health signal, and a stalled stream is distinguishable
-from a slow think). And when a request dies from *your* side, log it as
+generous ceilings, and use the stream as the liveness check described above. And when a request dies from *your* side, log it as
 such (chapter 12's capture should record failures and retries too), or
 your debugging sessions will chase model behavior that was actually your
 socket config.
@@ -165,9 +163,11 @@ def call_once(body):
         with urllib.request.urlopen(req, timeout=600) as resp:
             return json.loads(resp.read())
     except urllib.error.HTTPError as e:          # the server answered, with an error
-        after = e.headers.get("retry-after")
-        raise ApiError("http", status=e.code,
-                       retry_after=float(after) if after else None,
+        try:
+            after = float(e.headers.get("retry-after"))
+        except (TypeError, ValueError):          # no header, or an HTTP date
+            after = None
+        raise ApiError("http", status=e.code, retry_after=after,
                        body=e.read().decode(errors="replace")) from e
     except (urllib.error.URLError, http.client.HTTPException, OSError) as e:
         raise ApiError("network", body=str(e)) from e   # dropped, refused, timed out
@@ -179,7 +179,9 @@ def call_with_retries(body, max_attempts=6):
         except ApiError as e:
             if not e.retryable or attempt == max_attempts - 1:
                 raise                            # your problem, or out of tries
-            delay = e.retry_after or min(30.0, 2 ** attempt) + random.random()
+            delay = e.retry_after                # the server's number, zero included
+            if delay is None:
+                delay = min(30.0, 2 ** attempt) + random.random()
             time.sleep(delay)
 ```
 

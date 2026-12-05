@@ -1,6 +1,6 @@
 # Chapter 10: Every Framework Is a Wrapper Around Chapter 1
 
-*Harness Engineering 101, Part III — The Ecosystem.
+*Harness Engineering 101, Part III: The Ecosystem.
 [Series index](./) · [Prev](09-background-work-and-time.md) ·
 [Next: Extending the Body](11-extending-the-body.md)*
 
@@ -146,4 +146,4 @@ the array from outside your codebase. That means tools someone else hosts,
 instructions loaded on demand, and what to do when the tool list itself
 outgrows the context budget.
 
-*[Next: Chapter 11 — Extending the Body: MCP, Skills, Deferred Loading, Hooks](11-extending-the-body.md)*
+*[Next: Chapter 11: Extending the Body: MCP, Skills, Deferred Loading, Hooks](11-extending-the-body.md)*

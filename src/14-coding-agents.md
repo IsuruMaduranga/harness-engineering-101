@@ -1,6 +1,6 @@
 # Chapter 14: Case Study: Coding Agents
 
-*Harness Engineering 101, Part IV — Trust, Domains, and Data.
+*Harness Engineering 101, Part IV: Trust, Domains, and Data.
 [Series index](./) · [Prev](13-reflexes-and-guardrails.md) ·
 [Next: RAG](15-rag.md)*
 
@@ -63,9 +63,10 @@ error. The edit tool's design *is* a guardrail, because the shape of a tool
 shapes how the model behaves.
 
 **Search as a core sense.** Real repositories dwarf the context
-budget (chapter 6), so the body ships fast, targeted perception: glob by
+budget (chapter 6), so the body needs fast, targeted perception: glob by
 name, grep by content, with results as compact hit-lists rather than file
-dumps. Cheap senses are what make "pull, don't push" (chapters 6 and 15)
+dumps. (Whether that is a dedicated tool or the shell's own `grep` is a
+separate question, and I come back to it below.) Cheap senses are what make "pull, don't push" (chapters 6 and 15)
 actually work; a model with good grep reads 2% of the codebase instead of
 loading 100%.
 
@@ -80,9 +81,8 @@ within seconds, without compiling and without being told to check, and in
 exactly the event-triggered, bottom-of-array form that steering needs. It
 closes the same feedback loop a human closes by seeing red squiggles, and
 the difference in agent quality between "finds out at test time" and
-"finds out immediately" is large. Go-to-definition and find-references
-similarly replace expensive grep-and-read trips with precise single
-answers, which saves budget again.
+"finds out immediately" is large. Go-to-definition and find-references can
+similarly replace expensive grep-and-read trips with precise single answers.
 
 **Git as an organ.** The terminal already lets the agent run git. The
 harness goes further, leaning on git *itself*: it snapshots state so chapter
@@ -137,25 +137,28 @@ intelligence:
 - **Weaker brains need more body.** On frontier models, terminal-only is
   serviceable. On cheap models it is not, and I test this often.
   [One Code](https://github.com/IsuruMaduranga/one-code) has a probe that
-  runs a fixed set of tasks on cheap models such as DeepSeek V4 Flash and
-  GPT-5.6 Luna. The sample project has planted traps: a failing test caused
+  runs a fixed set of tasks on cheap models (DeepSeek V4 Flash and GPT-5.6
+  Luna when I first wrote this). The sample project has planted traps: a failing test caused
   by an off-by-one, a README that disagrees with the code, and a background
   job ID that does not exist. In the traces, cheap models edit files they
   never read, make up a cause when a search comes back empty, and let
   subagents drift off the task. Frontier models do the same things
-  sometimes, only less often. That is why Claude Code steers the model with
-  tool errors and reminders when it happens, and why I built the same
-  steering into One Code. Structured tools with tight schemas and loud
-  errors visibly outperform free-form shell, because the structure does
-  steering work the weak brain cannot do alone. Appendix A returns to this
-  trade.
+  sometimes, only less often. That is why production harnesses steer the
+  model with tool errors and reminders when it happens, and why I built that
+  steering into One Code. Loud tool errors and reminders do steering work
+  the weak brain cannot do alone. Not every structure earns its place,
+  though. I expected dedicated search tools to help weak models in the same
+  way, and when I measured it they did not. Small models searched as well
+  through the shell, so One Code now searches through the shell on every
+  tier. Structure pays where it gives the harness a check or a feedback
+  loop. The rest you have to measure. Appendix A returns to this trade.
 
 So here is my honest scorecard. The terminal-only camp is right about where
 the value lives (in the model, which keeps improving) and clearly wrong
 about what the body still buys today: easy-to-check safety, reliable
 feedback, and a higher floor for cheaper models. Production harnesses agree
-in practice, since every major one ships both the shell and the structured
-organs, and lets the model choose:
+in practice, since every major one I know ships the shell together with
+structured tools for reading and editing, and lets the model choose:
 **structured tools for the common paths where structure gives you safety
 and feedback, the terminal for the long tail, and guardrails around both.**
 
@@ -172,4 +175,4 @@ the pattern this whole series has been circling (put the right data in the
 array at the right time) had a famous name before agents were mainstream.
 That pattern is RAG, which is the subject of chapter 15.
 
-*[Next: Chapter 15 — RAG Was a Harness Pattern All Along](15-rag.md)*
+*[Next: Chapter 15: RAG Was a Harness Pattern All Along](15-rag.md)*

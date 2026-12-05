@@ -1,6 +1,6 @@
 # Chapter 6: Context Is a Budget, Not a Bag
 
-*Harness Engineering 101, Part II — Running Long.
+*Harness Engineering 101, Part II: Running Long.
 [Series index](./) · [Prev](05-caching.md) ·
 [Next: Subagents](07-subagents.md)*
 
@@ -15,7 +15,8 @@ call is rejected, and the task dies mid-flight.
 The hard limit is only the obvious part of the failure, because **models get
 worse before they get full.** Long before the window limit, an overfull
 array weakens the model's attention. Details from the middle of a
-150,000-token conversation get missed or half-recalled. Instructions given
+150,000-token conversation get missed or half-recalled
+([researchers measured the same dip in the middle](https://arxiv.org/abs/2307.03172)). Instructions given
 early stop being followed. People call this **context rot**, and it means
 the practical budget is smaller than the advertised window. A 200,000-token
 window is not 200,000 tokens of dependable attention.
@@ -45,8 +46,8 @@ So that is where cutting pays off most. These are the three cheapest wins in
 most harnesses, before any clever mechanism:
 
 - **Truncate tool output at the source.** No model needs 80,000 tokens of
-  `npm install` output. Cap every tool result (Claude Code caps around
-  30,000 characters per result, keeping head and tail); say clearly that
+  `npm install` output. Cap every tool result (a cap of around 30,000
+  characters is common); say clearly that
   truncation happened, so the model can ask for more if it matters.
 - **Read ranges, not files.** Give your `read_file` tool `offset` and
   `limit` parameters and mention them in the description. A model that can
@@ -60,8 +61,8 @@ most harnesses, before any clever mechanism:
 I got truncation wrong the first time. In MI Copilot I added a layer that
 cut long tool results and said nothing about it. The model saw a cut-off
 file with no sign that anything was missing, and you can imagine how
-confused it got. What I do now, a trick I picked up from Claude Code, has
-three steps: cut the result, write the full output to a file, and give the
+confused it got. What I do now, the way Claude Code does it, has three
+steps: cut the result, write the full output to a file, and give the
 model the file path with a reminder not to read the whole thing at once.
 
 ## Compaction: forgetting well
@@ -73,7 +74,10 @@ with a summary of itself and continue with the space reclaimed.
 The mechanics are straightforward. The harness notices the array
 approaching a threshold (say 80% of the window). It asks a model, often the
 same one, in a side request: "Summarize this conversation so far: what was
-the task, what was done, what was learned, what remains." Then it builds a
+the task, what was done, what was learned, what remains." (Build that side
+request as the session's last request with the instruction appended, so it
+reads the cache. A request rebuilt from scratch pays full price for the
+whole conversation one last time.) Then it builds a
 fresh array: system prompt, the summary as the opening message, plus the
 most recent few messages kept verbatim (so the model still has exact detail
 about what it was just doing), and work continues.
@@ -98,9 +102,10 @@ compaction the model knows "we chose approach B" but not the detail of why A
 failed, so it sometimes re-proposes A. You can't fix this entirely, but you
 can write the summarization prompt to preserve what your domain needs most
 (current state, decisions made, files touched, next steps, constraints
-discovered). Claude Code's compaction prompt is quite specific about this
+discovered). Production compaction prompts are quite specific about this
 structure. "Summarize the above" is not enough. One Code's
-[compaction prompt](https://github.com/IsuruMaduranga/one-code/blob/master/extensions/compaction/prompt.ts)
+[compaction
+prompt](https://github.com/IsuruMaduranga/one-code/blob/v0.10.0/profile/text/compaction/index.ts)
 is one you can read in full.
 
 **Compaction is a cache reset, and that is fine, because it is rare.**
@@ -111,9 +116,9 @@ operation. Big rare jumps are cheaper and simpler than constant small
 trims.
 
 The user-facing version of this is Claude Code's `/compact`, and its
-automatic equivalent near the window limit. Chapter 1's framing still
-holds, because nothing here happens on the server. Compaction is your
-program editing its own array.
+automatic equivalent near the window limit. Chapter 1's framing still holds:
+compaction is your program editing its own array. (Providers have started to
+offer compaction on their side too. The idea is the same.)
 
 ## Memory files: remembering outside the array
 
@@ -138,9 +143,9 @@ loop plus one convention.
 Two design details from production are worth copying:
 
 - **Inject memory as a user-side message, not into the system prompt.**
-  Claude Code sends CLAUDE.md inside the first user message, marked as
-  context. The system prompt stays byte-identical across projects and
-  sessions (chapter 5 explains what that buys), and role-wise it is honest:
+  One Code sends the memory file inside the first user message, marked as
+  context. The system prompt does not change when the memory file does
+  (chapter 5 explains what that buys), and role-wise it is honest:
   this is material *about* the user's world, on the user's channel.
 - **Memory is a budget line too.** A CLAUDE.md that grows to 30,000 tokens
   is spending 15% of the window before the first word of work, on every
@@ -154,7 +159,8 @@ Two design details from production are worth copying:
 
 Here is the accounting one more time, because parts of the next three
 chapters all draw on it. Your ~200k window is really a practical budget of
-maybe 100k of high-attention space, spent on:
+maybe 100k of high-attention space (larger windows exist now, and they
+shrink the same way), spent on:
 
 | Line item | Typical size | Your lever |
 |---|---|---|
@@ -176,4 +182,4 @@ That is what subagents do in the next chapter.
 - Compaction replaces old rounds with a summary, and memory files keep
   knowledge on disk, outside the array.
 
-*[Next: Chapter 7 — Subagents: Fork the Context](07-subagents.md)*
+*[Next: Chapter 7: Subagents: Fork the Context](07-subagents.md)*

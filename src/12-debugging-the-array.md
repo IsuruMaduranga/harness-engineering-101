@@ -1,6 +1,6 @@
 # Chapter 12: Debugging the Array
 
-*Harness Engineering 101, Part III — The Ecosystem.
+*Harness Engineering 101, Part III: The Ecosystem.
 [Series index](./) · [Prev](11-extending-the-body.md) ·
 [Next: Reflexes and Guardrails](13-reflexes-and-guardrails.md)*
 
@@ -84,7 +84,9 @@ That second line catches a silent 10x cost bug in real time, and *nothing
 else shows it*. There's no error and no behavior change; it only costs
 money. The cause could be a timestamp that crept into the system prompt, a
 tool list serialized in a different order, or some feature that "helpfully"
-edited an old message. Production harnesses watch `cache_read_input_tokens`
+edited an old message. Before you hunt, diff the two captured requests. If
+the bytes are identical, the miss happened on the provider's side, which it
+sometimes does. Production harnesses watch `cache_read_input_tokens`
 continuously.
 [One Code](https://github.com/IsuruMaduranga/one-code) shows the cache-hit
 rate in its status line, on the theory that you should see this number
@@ -110,8 +112,10 @@ the experimental method for prompts:
 This is chapter 1's "you can edit assistant messages and the model can't
 tell," used as a lab technique: you can edit *history itself* and
 ask "what would you have done if the past were this instead?" (Sampling is
-random, so run the interesting cases a few times; temperature 0 tightens
-it further.) A `replay.py` that loads, optionally tweaks, and resends a
+random, so run the interesting cases a few times; temperature 0 tightens it
+further where the model lets you set it. On models that sign their thinking
+blocks, remove the thinking blocks from the request before you edit it, or
+the provider rejects it.) A `replay.py` that loads, optionally tweaks, and resends a
 captured request is thirty lines, and it converts prompt debugging from
 folklore ("try rewording it?") into experiments.
 
@@ -128,8 +132,9 @@ strict, and all of them are cheap because no real model is involved:
 
 - **Presence:** memory injected on the first message; the reminder drained
   into the next request; the deferred tool activated after search.
-- **Placement:** system prompt is exactly [prompt, then tool schemas, in
-  sorted order]; reminders land at the bottom (chapter 8), never the top.
+- **Placement:** the tool schemas are in sorted order; the system prompt is
+  exactly the text you expect; reminders land at the bottom (chapter 8),
+  never the top.
 - **Bytes:** for prefix-critical regions, assert on the exact string. The
   same request twice must produce byte-identical prefixes; a session's
   turn-2 prefix must extend turn-1's. This is chapter 5 as a unit test, and
@@ -137,9 +142,9 @@ strict, and all of them are cheap because no real model is involved:
   red X.
 
 One more fidelity variant from my own work: when the goal is *compatibility*
-(One Code exists to reproduce Claude Code's behavior on other runtimes),
-the reference is a capture of the original's real payloads, and tests
-assert byte-equality against that. Behavior comes from the array, so
+(One Code aims to be Claude Code-compatible), you need a reference to
+compare against, and the tests assert on the assembled request block by
+block. Behavior comes from the array, so
 matching the arrays matches the behavior. That is also why capture is the
 first thing to build. It is the ground truth for every other claim about
 what your harness does.
@@ -184,4 +189,4 @@ preparing for: the loop can now act on the real world with real
 consequences, and some of what it wants to do, it should not be allowed to
 do.
 
-*[Next: Chapter 13 — Reflexes and Guardrails](13-reflexes-and-guardrails.md)*
+*[Next: Chapter 13: Reflexes and Guardrails](13-reflexes-and-guardrails.md)*

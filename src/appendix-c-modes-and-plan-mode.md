@@ -1,6 +1,6 @@
 # Appendix C: Modes and Plan Mode
 
-*Harness Engineering 101, Appendix — Advanced Topics.
+*Harness Engineering 101, Appendix: Advanced Topics.
 [Series index](./)*
 
 ---
@@ -25,7 +25,7 @@ coding agent:
 | default / ask | auto | prompt | prompt | trust nothing yet |
 | accept-edits | auto | auto | prompt | trust its editing, not its shell |
 | auto / full | auto | auto | classifier + reflexes (ch. 13) | flow state |
-| plan | auto | refused | refused | think, don't touch |
+| plan | auto | refused | read-only commands only | think, don't touch |
 
 The implementation is exactly where you would put it: the gate from
 chapter 13 takes the mode as an input. Three engineering notes make modes
@@ -97,7 +97,8 @@ plan no longer matches reality" as a stop-and-replan event, not something
 to push past.
 
 One Code's
-[plan-mode extension](https://github.com/IsuruMaduranga/one-code/tree/master/extensions/plan-mode)
+[plan-mode
+extension](https://github.com/IsuruMaduranga/one-code/tree/v0.10.0/extensions/safety/plan-mode)
 works this way: writes are blocked while planning, the plan is reviewed
 once, and execution runs against it.
 

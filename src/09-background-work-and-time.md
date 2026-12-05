@@ -1,6 +1,6 @@
 # Chapter 9: Background Work and Time
 
-*Harness Engineering 101, Part II — Running Long.
+*Harness Engineering 101, Part II: Running Long.
 [Series index](./) · [Prev](08-steering.md) ·
 [Next: Frameworks Are Wrappers](10-frameworks-are-wrappers.md)*
 
@@ -38,11 +38,14 @@ The harness side of this is ordinary systems programming. It keeps a
 status, and a buffer collecting output. Three tool-visible pieces make it
 work:
 
-- The `run_command` tool grows a `run_in_background` flag. With it set, the
+- The `run_command` tool grows a `background` flag. With it set, the
   tool starts the process detached and returns *immediately* with a task ID:
   `"started task b1 (npm run build), still running"`.
 - A `task_output` tool: given an ID, return output collected so far, plus
-  status. The model peeks when it has a reason to.
+  status. Keep it for reading output, and don't let it become the way the
+  model waits. A model that can peek at a running task will poll with it,
+  which is the kitchen-timer problem again. The result should reach the
+  model as a notification, as the next paragraphs show.
 - A `task_stop` tool: kill a job that is no longer wanted.
 
 ```mermaid
@@ -53,7 +56,7 @@ sequenceDiagram
     B->>H: run_command("npm run build", background=true)
     H->>P: spawn, detached
     H-->>B: tool_result: "task b1 started"
-    Note over B,H: loop continues — agent edits files,<br/>runs tests, answers the user
+    Note over B,H: loop continues while the agent edits files,<br/>runs tests, answers the user
     P-->>H: (exits, code 0, output buffered)
     H-->>B: next round, injected reminder:<br/>"task b1 finished (exit 0)"
     B->>H: task_output("b1")
@@ -75,9 +78,9 @@ move is just `messages.append(...)` plus `call_llm(...)`, which is all a
 turn ever was.
 
 One steering detail from production looks trivial but isn't. The harness
-should *block* the model from foreground `sleep`. Claude Code and
-[One Code](https://github.com/IsuruMaduranga/one-code) both do this with a
-guard that rejects `sleep`-style waiting and tells the model to use
+should *block* the model from foreground `sleep`. [One
+Code](https://github.com/IsuruMaduranga/one-code) does this, the way Claude
+Code does, with a guard that rejects `sleep`-style waiting and tells the model to use
 background tasks and notifications instead. Models poll because polling is
 what their training data does, so the harness has to make the good pattern
 the easy one. How you design a tool shapes how the model behaves.
@@ -109,8 +112,8 @@ conversations.
 `schedule_wakeup` tool: "nothing to do until the deploy finishes, wake me
 in 10 minutes." The model, mid-task, *chooses* to end the turn and name the
 condition for resuming. This is the agentic version of an await: the model
-yields, the harness resumes it. Claude Code's self-paced loop mode works
-this way: each wakeup, the model does an increment of work and schedules the
+yields, the harness resumes it. A self-paced loop mode can work this way:
+each wakeup, the model does an increment of work and schedules the
 next one, with the interval as its own judgment call ("CI takes ~8 minutes,
 so check once in 8 minutes, not sixteen times in 30 seconds").
 
@@ -139,18 +142,21 @@ concern, so the discipline matters more here:
   machine right now, stop it") is how agents earn distrust. This previews
   chapter 13: any autonomy you grant the agent has to stay visible and
   revocable.
-- **Sessions are files, again.** A scheduled wake ten hours later lands in
-  a process that may have restarted. Background work forces you to make the
-  chapter 1 point literal: the array, the task registry, and the pending
+- **Decide what survives a restart.** A scheduled wake ten hours later lands
+  in a process that may have restarted. If that wake must happen, chapter
+  1's point becomes literal: the array, the task registry, and the pending
   alarms all have to live on disk, or the agent's commitments die with the
-  process.
+  process. The opposite choice is also sound, and it is the one I made in
+  One Code: scheduled jobs belong to the running session and end with it, so
+  reopening an old transcript never brings its timers back to life. Either
+  way, make the choice on purpose.
 
 ## The toy harness note
 
 I did not write a v5; the interesting parts are threads and bookkeeping
 rather than new concepts, and the code would double in size for one
 chapter. If you want the exercise, it is a good one: add a `tasks` dict, a
-`run_in_background` flag that wraps `subprocess.Popen` and a reader thread,
+`background` flag that wraps `subprocess.Popen` and a reader thread,
 a `task_output` tool, and a check at the top of each user turn that drains
 finished-task notices into the next message. Every piece is standard
 Python. The epilogue's full harness includes a minimal version.
@@ -168,4 +174,4 @@ That finishes Part II, which covered context budgets, subagents, steering,
 and background tasks. Part III steps back to look at the broader ecosystem,
 starting with what actually sits inside agent frameworks.
 
-*[Next: Chapter 10 — Every Framework Is a Wrapper Around Chapter 1](10-frameworks-are-wrappers.md)*
+*[Next: Chapter 10: Every Framework Is a Wrapper Around Chapter 1](10-frameworks-are-wrappers.md)*

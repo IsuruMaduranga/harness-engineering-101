@@ -1,6 +1,6 @@
 # Chapter 11: Extending the Body: MCP, Skills, Deferred Loading, Hooks
 
-*Harness Engineering 101, Part III — The Ecosystem.
+*Harness Engineering 101, Part III: The Ecosystem.
 [Series index](./) · [Prev](10-frameworks-are-wrappers.md) ·
 [Next: Debugging the Array](12-debugging-the-array.md)*
 
@@ -27,7 +27,7 @@ array until needed), and hooks (someone else's reflexes).
 
 ## MCP: tools from other processes
 
-**Model Context Protocol** (MCP, Anthropic 2024, now adopted across the
+[**Model Context Protocol**](https://modelcontextprotocol.io/) (MCP, Anthropic 2024, now adopted across the
 industry) standardizes one thing: how a harness discovers and calls tools
 that live in *another program*.
 
@@ -118,7 +118,8 @@ subsequent requests. A hundred connected tools ride as a hundred short
 lines plus one searcher, instead of a hundred full JSON schemas.
 
 One Code carries this as its
-[`tool-search` extension](https://github.com/IsuruMaduranga/one-code/tree/master/extensions/tool-search):
+[`tool-search`
+extension](https://github.com/IsuruMaduranga/one-code/tree/v0.10.0/extensions/request/tool-search):
 a searcher tool plus the append-only activation below, if you want to read
 one wired up.
 
@@ -129,6 +130,14 @@ rounds later, and chapter 5 punishes churn in the request). So deferred
 loading only ever adds schemas to the array and never swaps one out.
 Caching makes activation a one-way operation, because removing a schema
 later would break the prefix.
+
+You may have noticed a conflict with chapter 5, which said that changing the
+tool list loses the cache. Both are true, and the provider decides which one
+you get. With native support, you declare the deferred tools up front and
+mark them as deferred. They stay outside the cached prefix until a reference
+in the conversation activates one, so a load costs only the reference.
+Without that support, loading a tool rewrites the tool list, and the next
+request pays for the whole prefix again.
 
 MCP, skills, and deferred loading all use the same pattern at three levels
 (tools, instructions, and schemas): **keep a short index in the array, keep
@@ -148,11 +157,13 @@ the turn ends, when the session starts, and so on. At each event, the
 harness runs the script and hands it a JSON description of what's happening
 on stdin. Its exit code and output can do one of three things: *observe*
 (log it), *augment* (add a message, injected as chapter 8 steering), or
-*veto* (block the tool call and tell the model why).
+*veto* (block the tool call and tell the model why). Some hook protocols go
+one step further and let a hook rewrite the tool's input.
 
 Hooks matter even when you could ask the model to do the same thing,
 because the model is probabilistic. "Always run the formatter after
-editing" as a system-prompt instruction happens 97% of the time; as an
+editing" as a system-prompt instruction happens most of the time, say 97%;
+as an
 after-edit hook, it happens 100% of the time, because it is code bound to
 an event instead of a request to a brain.
 Hooks are how users install *guarantees*: policy ("block any tool call
@@ -185,4 +196,4 @@ reflexes. That sharpens a question that has been building since chapter 5.
 With all these moving parts assembling every request, do you actually know
 what your model is seeing? The next chapter shows how to look.
 
-*[Next: Chapter 12 — Debugging the Array](12-debugging-the-array.md)*
+*[Next: Chapter 12: Debugging the Array](12-debugging-the-array.md)*

@@ -1,6 +1,6 @@
 # Chapter 7: Subagents: Fork the Context
 
-*Harness Engineering 101, Part II — Running Long.
+*Harness Engineering 101, Part II: Running Long.
 [Series index](./) · [Prev](06-context-is-a-budget.md) ·
 [Next: Steering](08-steering.md)*
 
@@ -43,13 +43,13 @@ memory, which by chapter 6's argument is the scarcer resource.
 
 ```mermaid
 flowchart TD
-    subgraph parent [main agent's array — stays clean]
+    subgraph parent [parent array: clean]
         P1[task, plan, decisions] --> P2["tool_use: agent('find the retry logic')"]
         P2 --> P3["tool_result: 'Retries live in src/net/backoff.ts,<br/>exponential, used by fetchWithRetry...'"]
         P3 --> P4[work continues, 200 tokens heavier]
     end
     P2 -.spawns.-> C
-    subgraph C [subagent's array — disposable]
+    subgraph C [child array: disposable]
         C1[fresh array: instructions + the one task]
         C1 --> C2[30 rounds of grep/read/grep...]
         C2 --> C3[final text answer]
@@ -96,8 +96,8 @@ Good delegation targets:
   steps." (Web pages are the worst context polluters of all.)
 - **Parallel independent chunks.** To review five files for the same issue,
   you run five subagents and get five clean summaries. They can run
-  concurrently, because each has its own array. Once subagents exist, you
-  get fan-out for free.
+  concurrently, because each has its own array. Once subagents exist,
+  fan-out needs no new machinery.
 
 Poor delegation targets:
 
@@ -170,8 +170,10 @@ chapter:
 - **A fork variant.** One special child type starts with a *copy* of the
   parent's array instead of an empty one, so it has the full context but is
   still thrown away when it finishes. It's useful when the task needs
-  everything the parent knows, but it costs the entire context re-read that
-  a fresh child avoids. Both exist because each solves a different problem:
+  everything the parent knows, but the child has to read the parent's whole
+  context. Build the fork's request from the parent's last request, byte for
+  byte, and that read comes from the cache. Build it any other way and you
+  pay full price for all of it. Both exist because each solves a different problem:
   fresh children save context budget, while forked children keep the
   parent's context.
 
@@ -188,10 +190,11 @@ only," and the subagent had an edit tool, so it used it. Now an exploration
 subagent gets a task that says what it must not touch, and a toolset with
 no write tools in it.
 
-One Code's [subagents extension](https://github.com/IsuruMaduranga/one-code/tree/master/extensions/subagents)
+One Code's [subagents
+extension](https://github.com/IsuruMaduranga/one-code/tree/v0.10.0/extensions/agents/subagents)
 is this chapter at production size: the same recursive loop, with a live
-panel for the running children, a model you can pick per task, and a
-worktree per child.
+panel for the running children, a model you can pick per task, and an
+optional worktree per child.
 
 ## What you now know
 
@@ -207,4 +210,4 @@ up in long sessions: the model drifts off course, forgets standing rules, or
 misses changes in the world. The harness needs a way to nudge a running loop
 without breaking chapter 5's caching rules.
 
-*[Next: Chapter 8 — Steering the Running Loop](08-steering.md)*
+*[Next: Chapter 8: Steering the Running Loop](08-steering.md)*

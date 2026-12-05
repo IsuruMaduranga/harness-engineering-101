@@ -1,6 +1,6 @@
 # Chapter 2: The Brain: A Next-Token Black Box
 
-*Harness Engineering 101, Part I — The Wire.
+*Harness Engineering 101, Part I: The Wire.
 [Series index](./) · [Prev](01-its-just-a-json-array.md) ·
 [Next: Tools](03-tools.md)*
 
@@ -47,8 +47,10 @@ Here are the three terms that matter most:
   windows, prices, speed.
 - **Temperature**: how randomly the serving layer picks from the
   probabilities. Temperature 0 means always pick the most likely token.
-  Higher values mean more variety. For agents you usually want low
-  temperature, because you want the probable action, not the creative one.
+  Higher values mean more variety. For agents you want the probable action,
+  not the creative one, so low temperature was the usual advice. Some
+  current reasoning models fix this setting or reject it, so check the
+  provider's documentation before you rely on it.
   (That's the proof that the picking happens outside the model. Temperature
   is a setting you send with each request, so the same model can pick
   differently.)
@@ -128,9 +130,10 @@ answer was right. This is reinforcement learning, and it is where "agentic"
 behavior comes from. Three learned skills matter most for this series:
 
 - **Tool use.** Models emit tool calls as clean, schema-matching JSON
-  because they were explicitly trained on millions of examples of doing so.
-  The API does not enforce your schema with a parser. The model *learned*
-  the format. This is why chapter 3 will look surprisingly easy.
+  because they were explicitly trained on a huge number of examples of doing
+  so. By default the API does not enforce your schema with a parser. The
+  model *learned* the format. (Providers also offer a strict mode that does
+  hold the output to your schema.) This is why chapter 3 will look surprisingly easy.
 - **Thinking.** Modern models can emit reasoning before their answer,
   wrapped in special blocks (Anthropic calls it extended thinking; you may
   see `<thinking>` tags in older setups). There is no separate reasoning
@@ -140,8 +143,9 @@ behavior comes from. Three learned skills matter most for this series:
   budget" knob in modern APIs is also trained behavior: the model learned to
   spend more or fewer thinking tokens when told to. For the harness,
   thinking is just another block type in the array, one that costs tokens
-  and usually must not be resent in later turns (providers have rules for
-  this).
+  and comes with provider rules about sending it back. On current Claude
+  models you return thinking blocks unchanged, and each one is signed
+  against everything before it. Chapter 5 shows why that matters.
 - **Self-correction.** RL-trained models treat an error message as a signal
   to try a different approach, because retrying blindly did not earn reward
   during training. Chapter 4 leans on this: feeding failures back into the
@@ -210,4 +214,4 @@ act, remember, or perceive anything you do not put in the array.
 If the brain can only emit text, how does an agent ever *do* anything? The
 answer is a simple formatting convention between the model and the harness.
 
-*[Next: Chapter 3 — Tools: JSON Mapped to Functions](03-tools.md)*
+*[Next: Chapter 3: Tools: JSON Mapped to Functions](03-tools.md)*

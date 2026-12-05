@@ -1,6 +1,6 @@
 # Chapter 4: The Agent Loop
 
-*Harness Engineering 101, Part I — The Wire.
+*Harness Engineering 101, Part I: The Wire.
 [Series index](./) · [Prev](03-tools.md) ·
 [Next: Caching](05-caching.md)*
 
@@ -122,7 +122,7 @@ failure signal for you, not for the model.
 
 ## ReAct: the loop's ancestor
 
-You will run into the name **ReAct** (from a 2022 paper, "Reasoning +
+You will run into the name **ReAct** (from [a 2022 paper](https://arxiv.org/abs/2210.03629), "Reasoning +
 Acting"), so let me place it for you.
 
 Before models were trained for tool use, we got agent behavior by prompt
@@ -212,4 +212,4 @@ rounds will send roughly two million input tokens for a single user request.
 Prompt caching fixes that cost, and it is why the *order* of your array
 affects your API bill.
 
-*[Next: Chapter 5 — Caching: Why Order Matters](05-caching.md)*
+*[Next: Chapter 5: Caching: Why Order Matters](05-caching.md)*

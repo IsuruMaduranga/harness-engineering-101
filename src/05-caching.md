@@ -1,6 +1,6 @@
 # Chapter 5: Caching: Why Order Matters
 
-*Harness Engineering 101, Part I — The Wire.
+*Harness Engineering 101, Part I: The Wire.
 [Series index](./) · [Prev](04-the-agent-loop.md) ·
 [Next: Context Is a Budget](06-context-is-a-budget.md)*
 
@@ -37,8 +37,8 @@ so far. On your next request, it compares your new array against the stored
 one, front to back, finds the longest matching **prefix**, and skips
 recomputing it. Only the new tail gets processed at full price.
 
-Cached tokens cost roughly 10% of normal input price on Anthropic (cached
-input is similarly discounted on OpenAI, which caches automatically). So the
+Cached tokens cost roughly 10% of normal input price on [Anthropic](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) (cached
+input is similarly discounted on [OpenAI](https://developers.openai.com/api/docs/guides/prompt-caching), which caches automatically). So the
 economics of the agent loop become:
 
 - **Round 1:** process 10,000 tokens, full price. Cache them.
@@ -70,6 +70,11 @@ price, even if the remaining 80,000 tokens are identical. So the rule is:
 > **Appending is cheap. Editing anything above the append point costs you
 > everything below it.**
 
+On newer Claude models the rule is about more than money. The model's
+thinking blocks are signed against everything that came before them. An edit
+above the append point can make the API reject the request, or drop the
+earlier thinking without telling you.
+
 This sounds easy to follow, but it's also easy to break. I have broken it
 many times, including in One Code, and I still do now and then. Here are the
 classic accidental cache-busters:
@@ -84,8 +89,9 @@ classic accidental cache-busters:
 - **Changing the tool list between turns.** I found this one recently in
   WSO2 BI Copilot. Users can turn MCP servers (chapter 11) on and off, and
   every toggle edited the tool array, so the next request missed the cache.
-  Fetching MCP tools fresh before every request can do the same, because
-  any change in what the servers return changes the prefix.
+  Fetching MCP tools fresh before every request can do the same, because any
+  change in what the servers return changes the prefix. (Chapter 11 shows
+  how to add a tool mid-session without paying this price.)
 - **"Improving" the system prompt mid-session.** Any conditional text up
   top ("the user seems frustrated, add a tone note") rewrites byte one.
 - **Rotating content in place**, like keeping a live "current status"
@@ -125,7 +131,9 @@ cache, because the code still works. It only shows up in the bill.
 ## Cache breakpoints (Anthropic) vs automatic (OpenAI)
 
 OpenAI caches automatically. Send a request whose prefix matches a recent
-one and the discount appears. There is nothing to configure.
+one and the discount appears. There is nothing you must configure. Measure
+it anyway, because the automatic cache does not always reach the end of your
+request.
 
 Anthropic makes it explicit. You mark up to four **cache breakpoints** in
 the array with `cache_control` markers:
@@ -153,12 +161,18 @@ flowchart TD
 The part worth remembering is that the third breakpoint moves. Each round
 you place it on the newest message. The provider then caches through that
 point, so next round's prefix match covers everything you have sent so far.
+There is one trap. From a breakpoint, the provider looks back only about 20
+blocks for an earlier cache entry. If a single round adds more than that (a
+message of two dozen separate blocks did it in my tests), keep the
+previous round's breakpoint as well as the new one.
+The toy places only one breakpoint, at the end of the system prompt.
+Moving a second one onto the newest message is the epilogue's first exercise.
 Explicit control costs a little code (a 25% write surcharge on newly cached
 tokens, on Anthropic). In return, you know exactly what is cached and can
 design the array around it.
 
-Either way, the discipline is the same, because the provider only rewards a
-harness that keeps its prefix stable. Caching is not a setting you flip on;
+Either way, the discipline is the same. Caching is not a setting you flip
+on;
 it only works if your harness keeps the prefix stable.
 
 ## Cache lifetime, briefly
@@ -168,9 +182,12 @@ on every hit; a paid 1-hour option exists), OpenAI's several minutes to an
 hour depending on load. For an active agent loop this does not matter,
 because rounds are seconds apart and the cache stays hot. It hurts during
 the *human* pause. A user who reads your agent's answer for ten minutes and
-then replies pays a full-price re-read of the whole array. The harness can't
-fix this, because you don't control the provider's cache TTL, so the first
-request after a long pause will be expensive. When a turn costs 10x as much
+then replies pays for the whole array again at full price or more: on
+Anthropic the array is written to the cache again, with the write
+surcharge. The harness has
+two levers here. It can pay for the longer lifetime where human pauses
+happen, and it can compact an idle session before its cache expires. Beyond
+that, the first request after a long pause will be expensive. When a turn costs 10x as much
 as the previous one, an expired cache is usually the reason.
 
 ## What this changes about your thinking
@@ -184,8 +201,8 @@ information lands there. Every later chapter respects this gradient:
 - Context management (chapter 6) trims in rare, deliberate jumps because
   every trim is a cache reset.
 - Steering (chapter 8) injects at the bottom, never edits the top.
-- Memory and instructions ride in the *first user message* in Claude Code
-  rather than the system prompt partly so the system prompt can stay
+- In One Code, memory and instructions ride in the *first user message*
+  rather than the system prompt, partly so the system prompt can stay
   identical across sessions and features.
 - Debugging (chapter 12) watches `cache_read_input_tokens` as a vital sign.
 
@@ -202,4 +219,4 @@ Part II is about what happens when the loop runs *long*: the array
 approaches the context window, and everything from here on is about
 spending that space well.
 
-*[Next: Chapter 6 — Context Is a Budget, Not a Bag](06-context-is-a-budget.md)*
+*[Next: Chapter 6: Context Is a Budget, Not a Bag](06-context-is-a-budget.md)*

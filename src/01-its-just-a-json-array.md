@@ -1,6 +1,6 @@
 # Chapter 1: It's Just a JSON Array
 
-*Harness Engineering 101, Part I — The Wire. [Series index](./) ·
+*Harness Engineering 101, Part I: The Wire. [Series index](./) ·
 [Next: The Brain](02-the-brain.md)*
 
 ---
@@ -36,7 +36,7 @@ import json, os, urllib.request
 
 def call_llm(messages, system=""):
     body = {
-        "model": "claude-sonnet-5",
+        "model": "claude-sonnet-5-5",
         "max_tokens": 4096,
         "system": system,
         "messages": messages,
@@ -55,7 +55,9 @@ def call_llm(messages, system=""):
 ```
 
 The whole interface is one HTTP POST. A list of dicts goes in and a dict
-comes out, with no sockets, sessions or handshake.
+comes out, with no sockets, sessions or handshake. (Model names age quickly.
+If `claude-sonnet-5-5` has been retired by the time you read this, put in a
+current name from the provider's documentation. Nothing else changes.)
 
 The `messages` array is a transcript. Each entry has a `role` and `content`:
 
@@ -134,8 +136,10 @@ models are *trained* to treat each role differently (chapter 2 explains what
   harness itself use this channel to inject information mid-conversation.
 - **`assistant`**: the model's own earlier turns. You wrote none of these,
   but you store and resend all of them. You can even edit them before
-  resending, and the model can't tell. That fact becomes a debugging tool in
-  chapter 12 and a safety question in chapter 13.
+  resending, and the model can't tell. (There is one exception. Newer models
+  sign their thinking blocks, and the provider rejects an edit above a
+  signed block. Chapter 5 comes back to it.) That fact becomes a debugging
+  tool in chapter 12 and a safety question in chapter 13.
 - **Tool results**: the outcome of actions, which we will add in chapter 3.
 
 ## Content is blocks, not strings
@@ -170,7 +174,7 @@ cosmetic. Here is the same exchange in both:
 ```json
 POST /v1/messages
 {
-  "model": "claude-sonnet-5",
+  "model": "claude-sonnet-5-5",
   "max_tokens": 1024,
   "system": "You are a terse assistant.",
   "messages": [
@@ -184,7 +188,7 @@ POST /v1/messages
 ```json
 POST /v1/chat/completions
 {
-  "model": "gpt-5.2",
+  "model": "gpt-6.2-sol",
   "messages": [
     {"role": "system", "content": "You are a terse assistant."},
     {"role": "user", "content": "Capital of Sri Lanka?"}
@@ -199,19 +203,21 @@ The differences worth knowing:
 | System prompt | top-level `system` field | first message, role `system` |
 | Reply location | `response.content` (list of blocks) | `response.choices[0].message` |
 | Tool results | `tool_result` block in a `user` message | separate `tool` role message |
-| Turn rules | roles must alternate user/assistant | freeform |
+| Turn rules | strict: each `tool_use` must be answered by its `tool_result` in the next message | looser |
 
 OpenAI's newer Responses API reshuffles this again: `input` instead of
 `messages`, a `developer` role, and an optional server-side conversation
-store. That store is the one real departure from statelessness: the provider
-offers to keep the array for you. Gemini has its own spelling. All of them
+store. That store is a real departure from statelessness: the provider
+offers to keep the array for you. Anthropic has started to offer something
+similar. Gemini has its own spelling. All of them
 are an ordered list of role-tagged blocks that is sent whole and continued
 once.
 
 This is why "which provider" is a shallow decision for a harness. The array
 is the architecture, and the dialect is a serialization detail.
-[One Code](https://github.com/IsuruMaduranga/one-code), my provider-neutral
-rebuild of Claude Code, can treat the provider as a swappable part because
+[One Code](https://github.com/IsuruMaduranga/one-code), my provider-neutral,
+Claude Code-compatible coding agent, can treat the provider as a swappable
+part because
 everything above the wire format is identical.
 
 ## The toy harness, v1
@@ -226,7 +232,7 @@ is [`harness/v1_chat.py`](https://github.com/IsuruMaduranga/harness-engineering-
 import json, os, urllib.request
 
 API_KEY = os.environ["ANTHROPIC_API_KEY"]
-MODEL = "claude-sonnet-5"
+MODEL = "claude-sonnet-5-5"
 SYSTEM = "You are a concise assistant."
 
 def call_llm(messages):
@@ -319,4 +325,4 @@ Before we add any features to the harness, we should look at what sits on
 the other end of that POST, and why how it is trained explains most of its
 strange behavior.
 
-*[Next: Chapter 2 — The Brain: A Next-Token Black Box](02-the-brain.md)*
+*[Next: Chapter 2: The Brain: A Next-Token Black Box](02-the-brain.md)*
