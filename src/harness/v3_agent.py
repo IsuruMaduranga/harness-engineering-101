@@ -9,7 +9,7 @@ import subprocess
 import urllib.request
 
 API_KEY = os.environ["ANTHROPIC_API_KEY"]
-MODEL = "claude-sonnet-5"
+MODEL = "claude-sonnet-5-5"
 SYSTEM = ("You are a capable engineering agent working on the local machine. "
           "Use your tools to complete the user's task, then summarize what "
           "you did.")
@@ -59,7 +59,8 @@ def execute_tool(name, args):
         if name == "run_command":
             out = subprocess.run(args["command"], shell=True,
                                  capture_output=True, text=True, timeout=120)
-            return (out.stdout + out.stderr) or "(no output)"
+            status = f"\n[exit {out.returncode}]" if out.returncode else ""
+            return ((out.stdout + out.stderr) or "(no output)") + status
         return f"ERROR: unknown tool {name}"
     except Exception as e:
         return f"ERROR: {e}"

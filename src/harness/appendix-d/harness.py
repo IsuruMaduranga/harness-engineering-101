@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Harness Engineering 101 — the complete toy harness, now with retries.
+"""Harness Engineering 101: the complete toy harness, now with retries.
 
 Every chapter's patch, in one runnable file:
   ch 1  the messages array; sessions are files
@@ -29,7 +29,7 @@ import urllib.error
 import urllib.request
 
 API_KEY = os.environ["ANTHROPIC_API_KEY"]
-MODEL = "claude-sonnet-5"
+MODEL = "claude-sonnet-5-5"
 MAX_ROUNDS = 50
 MAX_RESULT_CHARS = 30_000          # ch 6: truncate tool results at the source
 MEMORY_FILE = "AGENT.md"           # ch 6: project memory, injected at start
@@ -96,6 +96,8 @@ AGENT_TOOL = {
                    "this conversation, so brief it fully.",
     "input_schema": schema(task="")}
 MAIN_TOOLS = BASE_TOOLS + [AGENT_TOOL]
+SUB_TOOLS = [t for t in BASE_TOOLS       # ch 13 layer 0: a child looks things
+             if t["name"] in ("read_file", "run_command", "task_output")]  # up
 
 # ------------------------------------------------ appendix D: retry on failure
 RETRYABLE_STATUS = {408, 409, 429, 500, 502, 503, 504, 529}
@@ -120,9 +122,11 @@ def call_once(body):
         with urllib.request.urlopen(req, timeout=600) as resp:
             return json.loads(resp.read())
     except urllib.error.HTTPError as e:          # the server answered, with an error
-        after = e.headers.get("retry-after")
-        raise ApiError("http", status=e.code,
-                       retry_after=float(after) if after else None,
+        try:
+            after = float(e.headers.get("retry-after"))
+        except (TypeError, ValueError):          # no header, or an HTTP date
+            after = None
+        raise ApiError("http", status=e.code, retry_after=after,
                        body=e.read().decode(errors="replace")) from e
     except (urllib.error.URLError, http.client.HTTPException, OSError) as e:
         # nothing came back: dropped, refused, timed out. RemoteDisconnected
@@ -138,7 +142,9 @@ def call_with_retries(body, max_attempts=6):
         except ApiError as e:
             if not e.retryable or attempt == max_attempts - 1:
                 raise                            # your problem, or out of tries
-            delay = e.retry_after or min(30.0, 2 ** attempt) + random.random()
+            delay = e.retry_after                # the server's number, zero included
+            if delay is None:
+                delay = min(30.0, 2 ** attempt) + random.random()
             print(f"  [retry] {e.kind} status={e.status}: "
                   f"attempt {attempt + 1}/{max_attempts}, waiting {delay:.1f}s")
             time.sleep(delay)
@@ -163,8 +169,9 @@ def call_llm(messages, tools, system):
 # ---------------------------------------------------- ch 8: steering queue
 REMINDERS = []                     # events in the body -> sentences in the array
 
-def remind(text):
-    REMINDERS.append(f"<system-reminder>\n{text}\n</system-reminder>")
+def remind(text, queue=None):
+    queue = REMINDERS if queue is None else queue
+    queue.append(f"<system-reminder>\n{text}\n</system-reminder>")
 
 def drain_reminders_into(content_blocks):
     while REMINDERS:
@@ -180,13 +187,14 @@ def start_background(command):
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     TASKS[tid] = {"proc": proc, "output": [], "status": "running",
                   "command": command}
+    owner = REMINDERS              # the loop that started the task hears of it
     def pump():
         for line in proc.stdout:
             TASKS[tid]["output"].append(line)
         code = proc.wait()
         TASKS[tid]["status"] = f"exited({code})"
         remind(f"Background task {tid} ({command!r}) finished: exit {code}. "
-               f"Use task_output to read its output.")     # ch 9 -> ch 8
+               f"Use task_output to read its output.", owner)  # ch 9 -> ch 8
     threading.Thread(target=pump, daemon=True).start()
     return f"started background task {tid}: {command!r}"
 
@@ -227,7 +235,9 @@ def truncate(text):
     return (text[:keep] + f"\n... [truncated {len(text) - 2*keep} chars, "
             f"re-run with a narrower range if needed] ...\n" + text[-keep:])
 
-def execute_tool(name, args, allow_agent):
+def execute_tool(name, args, allowed):
+    if name not in allowed:                                 # not on this menu
+        return f"ERROR: unknown tool {name}"
     err = gate(name, args)                                  # ch 13 first
     if err:
         return err
@@ -259,7 +269,8 @@ def execute_tool(name, args, allow_agent):
                 return start_background(args["command"])
             out = subprocess.run(args["command"], shell=True, text=True,
                                  capture_output=True, timeout=300)
-            return truncate(out.stdout + out.stderr) or "(no output)"
+            status = f"\n[exit {out.returncode}]" if out.returncode else ""
+            return (truncate(out.stdout + out.stderr) or "(no output)") + status
         if name == "task_output":
             t = TASKS.get(args["task_id"])
             if not t:
@@ -270,15 +281,16 @@ def execute_tool(name, args, allow_agent):
             return "todo list updated"
         if name == "ask_user":                              # ch 3 HITL
             return input(f"\n  [agent asks] {args['question']}\n  > ")
-        if name == "agent" and allow_agent:                 # ch 7
+        if name == "agent":                                 # ch 7
             return run_subagent(args["task"])
         return f"ERROR: unknown tool {name}"
     except Exception as e:
         return f"ERROR: {e}"                                # ch 4: errors are fuel
 
 # ------------------------------------------------------- ch 4: the loop
-def run_loop(messages, tools, system, quiet=False, allow_agent=False):
+def run_loop(messages, tools, system, quiet=False):
     final_text = ""
+    allowed = {t["name"] for t in tools}
     for _ in range(MAX_ROUNDS):
         reply = call_llm(messages, tools, system)
         messages.append({"role": "assistant", "content": reply["content"]})
@@ -299,27 +311,36 @@ def run_loop(messages, tools, system, quiet=False, allow_agent=False):
                 results.append({"type": "tool_result",
                                 "tool_use_id": b["id"],
                                 "content": execute_tool(
-                                    b["name"], b["input"], allow_agent)})
+                                    b["name"], b["input"], allowed)})
         messages.append({"role": "user",
                          "content": drain_reminders_into(results)})  # ch 8
     return final_text + "\n[harness] hit MAX_ROUNDS"
 
 # ------------------------------------------------------ ch 7: subagents
 def run_subagent(task):
+    global REMINDERS
     sub = [{"role": "user", "content": task}]               # fresh array
-    return run_loop(sub, BASE_TOOLS, SUB_SYSTEM, quiet=True) \
-        or "(subagent returned no answer)"
+    parent_queue, REMINDERS = REMINDERS, []                 # and its own queue
+    try:
+        return run_loop(sub, SUB_TOOLS, SUB_SYSTEM, quiet=True) \
+            or "(subagent returned no answer)"
+    finally:
+        REMINDERS = parent_queue
 
 # ----------------------------------------- ch 1 + 6: sessions and memory
+def load_memory():                                          # ch 6: memory
+    if os.path.exists(MEMORY_FILE):
+        remind(f"Project memory ({MEMORY_FILE}):\n"
+               + open(MEMORY_FILE).read())
+
 def main():
     session_file = sys.argv[1] if len(sys.argv) > 1 else "session.json"
     messages = []
     if os.path.exists(session_file):                        # resume = file read
         messages = json.load(open(session_file))
         print(f"[resumed {session_file}: {len(messages)} messages]")
-    elif os.path.exists(MEMORY_FILE):                       # ch 6: memory
-        remind(f"Project memory ({MEMORY_FILE}):\n"
-               + open(MEMORY_FILE).read())
+    else:
+        load_memory()
 
     while True:
         try:
@@ -330,11 +351,13 @@ def main():
             break
         if user_text == "/clear":
             messages = []                                   # ch 1, literally
+            REMINDERS.clear()
+            load_memory()                                   # a new conversation
             continue
         content = drain_reminders_into([])                  # pending notices
         content.append({"type": "text", "text": user_text})
         messages.append({"role": "user", "content": content})
-        run_loop(messages, MAIN_TOOLS, SYSTEM, allow_agent=True)
+        run_loop(messages, MAIN_TOOLS, SYSTEM)
         json.dump(messages, open(session_file, "w"), indent=1)  # sessions
     print("[session saved]")
 

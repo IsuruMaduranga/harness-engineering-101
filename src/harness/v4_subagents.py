@@ -9,7 +9,7 @@ import subprocess
 import urllib.request
 
 API_KEY = os.environ["ANTHROPIC_API_KEY"]
-MODEL = "claude-sonnet-5"
+MODEL = "claude-sonnet-5-5"
 MAX_ROUNDS = 50
 
 MAIN_SYSTEM = ("You are a capable engineering agent working on the local "
@@ -53,7 +53,8 @@ AGENT_TOOL = {                                       # NEW: delegation
 }
 
 MAIN_TOOLS = BASE_TOOLS + [AGENT_TOOL]
-SUB_TOOLS = BASE_TOOLS                               # no grandchildren
+SUB_TOOLS = [t for t in BASE_TOOLS                   # read and run only:
+             if t["name"] != "write_file"]           # no writes, no grandchildren
 
 
 def call_llm(messages, tools, system):
@@ -69,7 +70,9 @@ def call_llm(messages, tools, system):
         return json.loads(resp.read())
 
 
-def execute_tool(name, args, allow_agent):
+def execute_tool(name, args, allowed):
+    if name not in allowed:                          # not on this menu
+        return f"ERROR: unknown tool {name}"
     try:
         if name == "read_file":
             return open(args["path"]).read()
@@ -80,17 +83,19 @@ def execute_tool(name, args, allow_agent):
         if name == "run_command":
             out = subprocess.run(args["command"], shell=True,
                                  capture_output=True, text=True, timeout=120)
-            return (out.stdout + out.stderr) or "(no output)"
-        if name == "agent" and allow_agent:          # NEW
+            status = f"\n[exit {out.returncode}]" if out.returncode else ""
+            return ((out.stdout + out.stderr) or "(no output)") + status
+        if name == "agent":                          # NEW
             return run_subagent(args["task"])
         return f"ERROR: unknown tool {name}"
     except Exception as e:
         return f"ERROR: {e}"
 
 
-def run_loop(messages, tools, system, quiet=False, allow_agent=False):
+def run_loop(messages, tools, system, quiet=False):
     """Chapter 4's agent loop, now reusable. Returns the final text."""
     final_text = ""
+    allowed = {t["name"] for t in tools}
     for _ in range(MAX_ROUNDS):
         reply = call_llm(messages, tools, system)
         messages.append({"role": "assistant", "content": reply["content"]})
@@ -112,7 +117,7 @@ def run_loop(messages, tools, system, quiet=False, allow_agent=False):
                     "type": "tool_result",
                     "tool_use_id": block["id"],
                     "content": execute_tool(block["name"], block["input"],
-                                            allow_agent),
+                                            allowed),
                 })
         messages.append({"role": "user", "content": results})
     return final_text
@@ -133,8 +138,7 @@ def main():
         if user_text in ("/quit", ""):
             break
         messages.append({"role": "user", "content": user_text})
-        run_loop(messages, tools=MAIN_TOOLS, system=MAIN_SYSTEM,
-                 allow_agent=True)
+        run_loop(messages, tools=MAIN_TOOLS, system=MAIN_SYSTEM)
 
 
 if __name__ == "__main__":

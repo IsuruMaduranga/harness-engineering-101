@@ -10,7 +10,7 @@ import subprocess
 import urllib.request
 
 API_KEY = os.environ["ANTHROPIC_API_KEY"]
-MODEL = "claude-sonnet-5"
+MODEL = "claude-sonnet-5-5"
 SYSTEM = "You are a concise assistant with access to the local machine."
 
 TOOLS = [                                            # NEW: the menu
@@ -48,7 +48,8 @@ def execute_tool(name, args):                        # NEW: the dispatch
         if name == "run_command":
             out = subprocess.run(args["command"], shell=True,
                                  capture_output=True, text=True, timeout=60)
-            return out.stdout + out.stderr
+            status = f"\n[exit {out.returncode}]" if out.returncode else ""
+            return out.stdout + out.stderr + status      # a failure must be visible
         return f"ERROR: unknown tool {name}"
     except Exception as e:
         return f"ERROR: {e}"                         # errors go BACK to the model
