@@ -39,28 +39,27 @@ to this loop.
 The loop looks too simple to produce the behavior you have seen from coding
 agents: exploring a codebase, forming a plan, hitting an error, changing
 approach, finishing the job. But recall from chapter 2 that the model was
-RL-trained on exactly this pattern of multi-step work: observe the result,
-decide the next step. The intelligence is in the brain, and the loop's job
-is to keep feeding results back so that trained behavior can run.
+RL-trained on this pattern of multi-step work: observe the result, decide
+the next step. The intelligence is in the brain, and the loop's job is to
+keep feeding results back so that trained behavior can run.
 
-This is worth remembering, because it tells you where effort pays off. When
-an agent performs badly, beginners add orchestration: hardcoded step
-sequences, planner modules, state machines around the model. Usually the
-better fix is in the array: clearer tool descriptions, better error
-messages, the right context. The loop rarely needs to be smarter, but the
-messages do need to be better. (Chapter 10 returns to this when we look at
-frameworks.)
+That split between brain and loop tells you where effort pays off. When an
+agent performs badly, beginners add orchestration: hardcoded step sequences,
+planner modules, state machines around the model. Usually the better fix is
+in the array: clearer tool descriptions, better error messages, the right
+context. The loop rarely needs to be smarter, but the messages do need to be
+better. (Chapter 10 returns to this when we look at frameworks.)
 
 ## Stop reasons: how the loop knows when to stop
 
 Each API response carries a `stop_reason` telling you why the model stopped
-generating. The loop is really a dispatch on this field:
+generating. The loop decides what to do next based on this field:
 
 | stop_reason | Meaning | Loop's job |
 |---|---|---|
 | `tool_use` | "I want tools run" | execute, append results, continue |
 | `end_turn` | "I'm done" | exit loop, show the user the text |
-| `max_tokens` | reply hit the length cap | continuation is truncated; handle it (retry higher, or continue) |
+| `max_tokens` | reply hit the length cap | reply was cut off; handle it (retry with a higher limit, or continue) |
 | `refusal` / safety | model declined | exit, show the message |
 
 At the core there are two states: `tool_use` means the turn is still in
@@ -90,10 +89,11 @@ information you deliver to the model, not an error you handle.
 
 In normal software, an exception is a problem for the *programmer*. In an
 agent, a failed command is a problem for the *model*, and the model is good
-at it. Send back the compiler error, the stack trace, the "file not found,"
-exactly as the tool produced it, and the model reads it and adjusts: fixes
-the typo in the path, installs the missing package, takes another approach.
-Agents debug themselves, but only if the loop delivers the failure.
+at handling it. Send back the compiler error, the stack trace, the "file not
+found," exactly as the tool produced it. The model reads that error and
+adjusts: it fixes the typo in the path, installs the missing package, takes
+another approach. Agents debug themselves, but only if the loop delivers the
+failure.
 
 Here are the three failure modes to avoid, from least to most common in the
 code I review:
@@ -110,10 +110,10 @@ The rule I follow is that a tool result is either the real output or the
 real error, marked as an error, with enough detail that a person could act
 on it. The model gets the same courtesy.
 
-I learned this while building the agent mode of MI Copilot. A file write
-failed, and the model never found out. It assumed the write had worked and
-kept editing on top of a file that did not hold what it thought. With no
-safeguard to catch it, the model corrupted the files.
+I learned this rule while building the agent mode of MI Copilot. A file
+write failed, and the model never found out. It assumed the write had worked
+and kept editing on top of a file that did not hold what it thought. With no
+safeguard to catch the failure, the model corrupted the files.
 
 The loop does need one limit, a maximum round count (say, 50). A model
 stuck alternating between two failing approaches will happily burn your API
@@ -123,7 +123,7 @@ failure signal for you, not for the model.
 ## ReAct: the loop's ancestor
 
 You will run into the name **ReAct** (from [a 2022 paper](https://arxiv.org/abs/2210.03629), "Reasoning +
-Acting"), so let me place it for you.
+Acting"), so let me explain where it fits.
 
 Before models were trained for tool use, we got agent behavior by prompt
 formatting. You instructed the model to answer in a rigid pattern:
@@ -136,15 +136,15 @@ Thought: Now I should read main.py.
 Action: ...
 ```
 
-The harness parsed the `Action:` line with string matching, executed it,
+The harness parsed the `Action:` line with string matching, ran the action,
 appended a fake `Observation:` line, and called the model again. It was the
 same loop as ours, but with the tool protocol built from prose and hope. It
 broke whenever the model varied the wording, which was often.
 
 ReAct matters for two reasons. First, historically, its "reason, act,
-observe" cycle is what got baked into models during the RL training chapter
-2 described. Native tool calling is ReAct moved from the prompt into the
-weights, keeping the cycle while dropping the string parsing. Second, in
+observe" cycle is what got built into models during the RL training that
+chapter 2 described. Native tool calling is ReAct moved from the prompt into
+the weights, keeping the cycle while dropping the string parsing. Second, in
 practice, when you see a framework or tutorial teaching ReAct-style
 prompting today, you are looking at a technique for models that lack tool
 training, or at a tutorial older than it looks. With a modern model you get
@@ -184,7 +184,7 @@ def run_turn(messages):
 
 v3 also adds one new tool, `write_file`, so the agent can change the world
 as well as observe it. With three tools and one loop in about 90 lines
-total, this program can genuinely do things: try `"clone this repo, find out
+total, this program can do real work: try `"clone this repo, find out
 why the tests fail, and fix it"` on something small. Watching your own 90
 lines do that is the moment this field stops being mysterious.
 
