@@ -17,15 +17,13 @@ calls.
 
 (By "serving layer" I mean the code that runs the model for you: the
 provider's inference stack. The model itself only outputs the
-probabilities; choosing a token from them is a separate step done by that
-code, which is why you can change how random it is per request. We will
-come back to that in a moment.)
+probabilities. That code picks a token from them in a separate step, which
+is why you can change how random the choice is per request.)
 
-The rest of this chapter explains one idea. Three stages of training were
-added on top of that single operation, and that training history predicts
-almost every behavior that will surprise you later: why the model
-hallucinates, why it follows the system prompt, why tool calls come out as
-valid JSON, and why "thinking" works.
+Three stages of training were added on top of next-token prediction, and
+that training history predicts almost every behavior that will surprise you
+later: why the model hallucinates, why it follows the system prompt, why
+tool calls come out as valid JSON, and why "thinking" works.
 
 You do not need to know how to build a model to build a harness, the same
 way you do not need to be a brain surgeon to be a physical therapist. But
@@ -34,10 +32,10 @@ model of an LLM that is still useful for harness work.
 
 ## One operation, repeated
 
-An LLM does exactly one thing: given a sequence of tokens, it outputs a
-probability for every possible next token. The serving layer does the rest:
-it picks one, appends it, and runs the model again, over and over. That
-loop, run until a stop condition, is text generation. The model produces the
+An LLM does one thing: given a sequence of tokens, it outputs a probability
+for every possible next token. The serving layer does the rest: it picks
+one, appends it, and runs the model again, over and over. That loop, run
+until a stop condition, is text generation. The model produces the
 probabilities; the code around it does the picking and the looping.
 
 Here are the three terms that matter most:
@@ -49,7 +47,7 @@ Here are the three terms that matter most:
   probabilities. Temperature 0 means always pick the most likely token.
   Higher values mean more variety. For agents you want the probable action,
   not the creative one, so low temperature was the usual advice. Some
-  current reasoning models fix this setting or reject it, so check the
+  current reasoning models lock this setting or reject it, so check the
   provider's documentation before you rely on it.
   (That's the proof that the picking happens outside the model. Temperature
   is a setting you send with each request, so the same model can pick
@@ -90,13 +88,13 @@ What this stage explains for you:
 - **Why the model knows things.** Facts, APIs and idioms were in the
   training text.
 - **Why it hallucinates.** The model learned to produce text that *sounds
-  likely*, not text that is true. When the real answer was not in its
-  training data, or it cannot recall it, the most likely next words are
-  still a smooth, confident sentence. Hallucination is the training goal
-  working exactly as designed on a question the model cannot answer, so it
-  is neither a bug nor a lie. You cannot remove this with a clever prompt.
-  You can only design around it, which is why harnesses feed the model facts
-  (file contents, tool results) instead of trusting its memory.
+  likely*, not text that is true. When the real answer was not in the
+  training data, or the model cannot recall it, the most likely next words
+  are still a smooth, confident sentence. Hallucination is the training goal
+  working as designed on a question the model cannot answer, so it is
+  neither a bug nor a lie. You cannot remove hallucination with a clever
+  prompt. You can only design around it, which is why harnesses feed the
+  model facts (file contents, tool results) instead of trusting its memory.
 - **Why the knowledge cutoff exists.** The training text was collected up to
   some date. Everything after that date must come in through the array.
 
@@ -124,16 +122,17 @@ What this stage explains for you:
 
 ### RL on tasks: where agents come from
 
-RL on tasks is the newest stage. The model practices multi-step tasks
-(coding, browsing, math) and is rewarded for outcomes: the test passed, the
-answer was right. This is reinforcement learning, and it is where "agentic"
-behavior comes from. Three learned skills matter most for this series:
+Reinforcement learning (RL) on tasks is the newest stage. The model
+practices multi-step tasks (coding, browsing, math) and is rewarded for
+outcomes: the test passed, the answer was right. That training is where
+"agentic" behavior comes from. Three learned skills matter most for this
+series:
 
-- **Tool use.** Models emit tool calls as clean, schema-matching JSON
-  because they were explicitly trained on a huge number of examples of doing
-  so. By default the API does not enforce your schema with a parser. The
-  model *learned* the format. (Providers also offer a strict mode that does
-  hold the output to your schema.) This is why chapter 3 will look surprisingly easy.
+- **Tool use.** Models emit tool calls as clean JSON that matches a schema
+  because they were trained on a huge number of examples. By default the API
+  does not enforce your schema with a parser. The model *learned* the
+  format. (Providers also offer a strict mode that does hold the output to
+  your schema.) This is why chapter 3 will look surprisingly easy.
 - **Thinking.** Modern models can emit reasoning before their answer,
   wrapped in special blocks (Anthropic calls it extended thinking; you may
   see `<thinking>` tags in older setups). There is no separate reasoning
@@ -151,10 +150,10 @@ behavior comes from. Three learned skills matter most for this series:
   during training. Chapter 4 leans on this: feeding failures back into the
   array is half of what makes agents work.
 
-In practice, across all three stages, when the model behaves well, it is
-because someone trained it to; when it behaves badly, no message in your
-array fully overrides that. A harness works *with* those trained
-behaviors, because it cannot install new ones.
+Across all three stages, when the model behaves well, it is because someone
+trained it to; when it behaves badly, no message in your array fully
+overrides its training. A harness works *with* those trained behaviors,
+because it cannot install new ones.
 
 ## More than text: modalities
 
@@ -191,13 +190,14 @@ Everything above compresses into rules you will use in every later chapter:
 1. **The model is a pure function.** Given the same array in, you get the
    same probability distribution out. All state lives on your side.
 2. **Trust retrieval over recall.** Model weights hallucinate, while tool
-   results do not. Feed the brain ground truth instead of asking it to
+   results do not. Feed the brain the facts instead of asking it to
    remember.
 3. **Roles work because of training, not enforcement.** The system prompt is
    strong guidance, not an access-control system. Chapter 13 treats it
    accordingly.
 4. **Tool calling and thinking are trained skills.** You get them by asking
-   in the format the model was trained on, which the provider documents.
+   in the format the model was trained on, as shown in the provider's
+   documentation.
 5. **Everything is tokens in one sequence.** Images, thinking and tool
    calls are all blocks, and every one is counted and paid for.
 6. **Errors are useful input.** The model was trained to react to failure,
