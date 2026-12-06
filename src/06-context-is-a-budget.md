@@ -46,9 +46,9 @@ So that is where cutting pays off most. These are the three cheapest wins in
 most harnesses, before any clever mechanism:
 
 - **Truncate tool output at the source.** No model needs 80,000 tokens of
-  `npm install` output. Cap every tool result (a cap of around 30,000
-  characters is common); say clearly that
-  truncation happened, so the model can ask for more if it matters.
+  `npm install` output. Cap every tool result (around 30,000 characters is
+  common), and say clearly that the output was cut, so the model can ask for
+  more if it matters.
 - **Read ranges, not files.** Give your `read_file` tool `offset` and
   `limit` parameters and mention them in the description. A model that can
   read 100 lines usually will.
@@ -56,7 +56,8 @@ most harnesses, before any clever mechanism:
   GPT-3.5 era, when there were no tools) was to push everything the model
   *might* need into the prompt up front. With tools, the model can pull what
   it *does* need, when it needs it. Prefer pull over push. That rule is also
-  most of chapter 15, where we look at RAG.
+  most of chapter 15, where we look at RAG (Retrieval-Augmented Generation,
+  deciding what text goes in the array).
 
 I got truncation wrong the first time. In MI Copilot I added a layer that
 cut long tool results and said nothing about it. The model saw a cut-off
@@ -75,12 +76,12 @@ The mechanics are straightforward. The harness notices the array
 approaching a threshold (say 80% of the window). It asks a model, often the
 same one, in a side request: "Summarize this conversation so far: what was
 the task, what was done, what was learned, what remains." (Build that side
-request as the session's last request with the instruction appended, so it
+request by appending the instruction to the session's last request, so it
 reads the cache. A request rebuilt from scratch pays full price for the
-whole conversation one last time.) Then it builds a
-fresh array: system prompt, the summary as the opening message, plus the
-most recent few messages kept verbatim (so the model still has exact detail
-about what it was just doing), and work continues.
+whole conversation one last time.) Then the harness builds a fresh array:
+the system prompt, the summary as the opening message, and the last few
+messages kept word for word. Those recent messages give the model exact
+detail about what it was just doing, and work continues.
 
 ```mermaid
 flowchart LR
@@ -102,11 +103,11 @@ compaction the model knows "we chose approach B" but not the detail of why A
 failed, so it sometimes re-proposes A. You can't fix this entirely, but you
 can write the summarization prompt to preserve what your domain needs most
 (current state, decisions made, files touched, next steps, constraints
-discovered). Production compaction prompts are quite specific about this
-structure. "Summarize the above" is not enough. One Code's
+discovered). Production compaction prompts are specific about this
+structure. "Summarize the above" is not enough. You can read One Code's
 [compaction
 prompt](https://github.com/IsuruMaduranga/one-code/blob/v0.10.0/profile/text/compaction/index.ts)
-is one you can read in full.
+in full.
 
 **Compaction is a cache reset, and that is fine, because it is rare.**
 Chapter 5 warned against trimming the array continuously. Compaction is the
@@ -115,7 +116,7 @@ re-read of a much smaller array, then return to append-only cached
 operation. Big rare jumps are cheaper and simpler than constant small
 trims.
 
-The user-facing version of this is Claude Code's `/compact`, and its
+The user-facing version of compaction is Claude Code's `/compact`, and its
 automatic equivalent near the window limit. Chapter 1's framing still holds:
 compaction is your program editing its own array. (Providers have started to
 offer compaction on their side too. The idea is the same.)
@@ -136,8 +137,8 @@ across sessions must be written to disk, because the array gets cleared,
 compacted, and truncated. And once memory is a file, the brain can maintain
 it with the tools it already has. When the user says "remember that we use
 pnpm here," the harness needs no memory feature at all. The model appends a
-line to the memory file with `write_file`, and every future session inherits
-the fact through injection. You get self-maintaining memory from the tool
+line to the memory file with `write_file`, and the harness injects that fact
+into every future session. You get self-maintaining memory from the tool
 loop plus one convention.
 
 Two design details from production are worth copying:
@@ -158,9 +159,9 @@ Two design details from production are worth copying:
 ## The budget mindset
 
 Here is the accounting one more time, because parts of the next three
-chapters all draw on it. Your ~200k window is really a practical budget of
-maybe 100k of high-attention space (larger windows exist now, and they
-shrink the same way), spent on:
+chapters all draw on it. Your ~200k window is a practical budget of maybe
+100k of high-attention space (larger windows exist now, and they shrink the
+same way). You spend that budget on:
 
 | Line item | Typical size | Your lever |
 |---|---|---|
