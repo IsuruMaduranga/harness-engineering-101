@@ -12,17 +12,18 @@ anything.
 
 **The patch:** let the model emit a structured request, and have your
 program execute it. That is the entire idea behind tools, and more of
-modern AI rests on it than on any other trick. This chapter shows that it is
-just JSON on both ends.
+modern AI rests on it than on any other trick. This chapter shows that tool
+use is just JSON on both ends.
 
 ## The contract
 
 Tool use is a three-step contract between brain and body:
 
 1. You tell the model what functions exist (names, descriptions, parameter
-   schemas). This goes in the request, next to your messages.
-2. The model, instead of answering in prose, may reply with a **tool call**:
-   a block that names a function and provides arguments as JSON.
+   schemas). Those definitions go in the request, next to your messages.
+2. Instead of answering in plain text, the model may reply with a
+   **tool call**: a block that names a function and provides arguments as
+   JSON.
 3. Your program runs the real function, puts the output back into the array
    as a **tool result**, and calls the API again so the model can continue.
 
@@ -94,11 +95,10 @@ You run the function, then append the result as the next `user` message:
 }
 ```
 
-Then you POST the whole array again. Two details are worth noting here.
-First, the tool result travels in a `user` message, so from the model's
-point of view the world answers on the user's channel. Second, this is
-chapter 1's loop with one new block type, and nothing about the wire
-changed.
+Then you POST the whole array again. The tool result travels in a `user`
+message, so from the model's point of view the world answers on the user's
+channel. Tool use is chapter 1's loop with one new block type, and nothing
+about the wire changed.
 
 The model produces clean, schema-matching JSON because, as chapter 2
 explained, it was RL-trained on a huge number of tool-call examples. You are
@@ -153,12 +153,12 @@ trained to react to failure; chapter 4 builds the loop that lets them.
 Swallowing a tool error, or crashing on it, throws away the model's best
 recovery signal.
 
-v2 handles exactly one tool call per turn, then returns to the prompt. Try
+v2 handles one tool call per turn, then returns to the input prompt. Try
 it: ask "what files are in this directory?" and watch the model call
 `run_command` with `ls`. Then ask something that needs two steps, like
-"read the largest file here," and watch it fail: it needs the result of
-`ls` before it can call `read_file`, but our program hands control back to
-you after one call. That failure is chapter 4.
+"read the largest file here," and watch it fail. The model needs the result
+of `ls` before it can call `read_file`, but our program hands control back
+to you after one call. That failure is chapter 4.
 
 ## The user is a tool too
 
@@ -185,9 +185,9 @@ Production agents expose a tool that looks like this:
 The implementation renders the question, waits for input, and returns the
 answer as an ordinary tool result. That is **human-in-the-loop** at its
 simplest. The person is one more thing the body can consult, on the same
-wire format as the filesystem. The multiple-choice question dialogs you see
-in coding agents such as Claude Code work this way, with no special
-mechanism or separate channel. The model learned when to ask a person the same way it learned when
+wire format as the filesystem. Coding agents such as Claude Code show
+multiple-choice questions this way, with no special mechanism or separate
+channel. The model learned when to ask a person the same way it learned when
 to read a file.
 
 There is a second, more important place humans enter the loop: approval.
@@ -206,15 +206,15 @@ decision, not a tool, and it gets its own chapter (13).
 
 > **Sidebar: server-side tools.** Some tools run without any harness code.
 > Ask Anthropic's API for `web_search` and the *provider's* infrastructure
-> executes the search during the request, splices the results into the
+> executes the search during the request, inserts the results into the
 > conversation, and bills you for the tokens. The array you get back shows
 > the tool round already resolved. The contract is the same, but the
 > provider's body did the work, with limbs you did not build. The tradeoff
-> is control: you cannot gate, log, or modify a server-side tool call while
+> is control: you cannot block, log, or modify a server-side tool call while
 > it runs, and your permission system (chapter 13) never sees it. The most
-> you get is a limit set in the request, such as a list of allowed domains. It's convenient for
-> search; think twice before accepting it for anything that touches your
-> systems.
+> you get is a limit set in the request, such as a list of allowed domains.
+> Server-side tools are convenient for search; think twice before using them
+> for anything that touches your systems.
 
 ## What you now know
 
