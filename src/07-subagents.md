@@ -18,9 +18,9 @@ carry one sentence of value.
 conclusion. That is a **subagent**, and I want to define it precisely,
 because the industry makes it sound like distributed systems:
 
-> A subagent is a second agent loop, run with a fresh, empty array,
-> given one task, whose final answer is returned to the main loop as a tool
-> result. Then its array is thrown away.
+> A subagent is a second agent loop that runs on a fresh, empty array with
+> one task and returns its final answer to the main loop as a tool result.
+> Then its array is thrown away.
 
 So a subagent is chapter 4's loop, called as a function.
 
@@ -71,7 +71,7 @@ model is weak. It's like sending a colleague into a room with no briefing.
 searching never enter the parent's array. This is the entire point, but it
 also means that if the child's answer is wrong, the parent has no
 transcript to check. Because of that, good harnesses let you inspect child
-transcripts out-of-band (chapter 12), and good parents ask for evidence in
+transcripts separately (chapter 12), and good parents ask for evidence in
 the report ("cite file paths and line numbers").
 
 **Results return on the tool channel.** To the parent, `agent` is just
@@ -82,13 +82,13 @@ tool result.
 
 ## What to delegate
 
-From a context-budget view, the rule is simple: delegate work whose
-intermediate volume is high and final summary is small.
+From a context-budget view, the rule is simple: delegate work that uses a
+lot of tokens along the way and returns a short summary.
 
 Good delegation targets:
 
 - **Search and exploration.** "Find where X happens" means huge
-  intermediate reads for a one-line answer. This is the canonical case, and
+  intermediate reads for a one-line answer. This is the classic case, and
   it is why Claude Code ships a read-only Explore agent.
 - **Verification.** "Run the test suite and summarize failures" produces
   thousands of lines of output, and the part worth keeping is one table.
@@ -97,7 +97,7 @@ Good delegation targets:
 - **Parallel independent chunks.** To review five files for the same issue,
   you run five subagents and get five clean summaries. They can run
   concurrently, because each has its own array. Once subagents exist,
-  fan-out needs no new machinery.
+  fan-out (running several tasks in parallel) needs no new machinery.
 
 Poor delegation targets:
 
@@ -105,7 +105,7 @@ Poor delegation targets:
   parent's context by design. "Continue implementing the feature" delegates
   the one thing that cannot be summarized into a task string.
 - **Tiny lookups.** Spawning a loop costs several API round trips. If one
-  grep answers it, run one grep in the main loop.
+  grep answers the question, run one grep in the main loop.
 - **Long chains of dependent edits.** Each handoff loses context.
   Multi-agent systems fail when they go deep, and real-world experience
   keeps landing on one coordinator with shallow, disposable workers instead
@@ -140,11 +140,11 @@ def run_subagent(task):
 ```
 
 The parent's `execute_tool` gains one branch: `if name == "agent": return
-run_subagent(args["task"])`. The child gets the read-and-run tools but *not*
-the `agent` tool itself (no grandchildren, because recursion is where toy
-budgets run out), and a system prompt telling it to end with a report.
-With about twenty new lines, the program can now delegate work to keep its
-main context clean.
+run_subagent(args["task"])`. The child gets the read-and-run tools and a
+system prompt telling it to end with a report. It does *not* get the `agent`
+tool itself (no grandchildren, because recursion is where toy budgets run
+out). With about twenty new lines, the program can now delegate work to keep
+its main context clean.
 
 Try it: give v4 a question that requires reading many files, and watch the
 parent's array stay small while the child grinds. Then print
@@ -165,17 +165,17 @@ chapter:
 - **Background execution.** The parent should not block for minutes on a
   slow child. Making children asynchronous is chapter 9's machinery.
 - **Messaging a running child.** Some harnesses let the parent send
-  follow-ups to a child that stays resident, which begins to blur into
+  follow-ups to a child that stays running, which begins to blur into
   chapter 9's background tasks.
 - **A fork variant.** One special child type starts with a *copy* of the
   parent's array instead of an empty one, so it has the full context but is
   still thrown away when it finishes. It's useful when the task needs
   everything the parent knows, but the child has to read the parent's whole
   context. Build the fork's request from the parent's last request, byte for
-  byte, and that read comes from the cache. Build it any other way and you
-  pay full price for all of it. Both exist because each solves a different problem:
-  fresh children save context budget, while forked children keep the
-  parent's context.
+  byte, and that read comes from the cache. Build the request any other way
+  and you pay full price for the whole context. Both exist because each
+  solves a different problem: fresh children save context budget, while
+  forked children keep the parent's context.
 
 One habit from this chapter carries over to any harness. When you (a human)
 write a subagent task, or a tool description for the `agent` tool, write it
@@ -194,7 +194,7 @@ One Code's [subagents
 extension](https://github.com/IsuruMaduranga/one-code/tree/v0.10.0/extensions/agents/subagents)
 is this chapter at production size: the same recursive loop, with a live
 panel for the running children, a model you can pick per task, and an
-optional worktree per child.
+optional worktree (a separate copy of the codebase) per child.
 
 ## What you now know
 
