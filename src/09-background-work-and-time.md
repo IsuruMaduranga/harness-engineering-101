@@ -33,10 +33,10 @@ schedules, like any other process.
 
 ## Half one: tasks that outlive the tool call
 
-The harness side of this is ordinary systems programming. It keeps a
-**task registry**: a table of running background jobs, each with an ID, a
-status, and a buffer collecting output. Three tool-visible pieces make it
-work:
+The harness side of this is ordinary systems programming. The harness keeps
+a **task registry**: a table of running background jobs, each with an ID, a
+status, and a buffer collecting output. On the tool side, three pieces make
+it work:
 
 - The `run_command` tool grows a `background` flag. With it set, the
   tool starts the process detached and returns *immediately* with a task ID:
@@ -45,7 +45,7 @@ work:
   status. Keep it for reading output, and don't let it become the way the
   model waits. A model that can peek at a running task will poll with it,
   which is the kitchen-timer problem again. The result should reach the
-  model as a notification, as the next paragraphs show.
+  model as a notification.
 - A `task_stop` tool: kill a job that is no longer wanted.
 
 ```mermaid
@@ -93,11 +93,11 @@ different *trigger* attached to the same wake-the-brain move:
 
 **Monitors: wake on condition.** "Watch this log file for ERROR lines,"
 "tell me when the CI run finishes." The harness watches cheaply
-(filesystem events, a polling thread, a webhook); when the condition
-trips, it injects a description of what happened and invokes the model.
-So the expensive brain sleeps while the cheap body watches. This turns the
-polling problem around exactly: with polling, the brain does the body's
-waiting, and with monitors, the body does it.
+(filesystem events, a polling thread, a webhook). When the condition is
+met, it injects a description of what happened and calls the model. So the
+expensive brain sleeps while the cheap body watches. This turns the polling
+problem around: with polling, the brain does the body's waiting, and with
+monitors, the body does it.
 
 **Schedules: wake at a time.** This is cron for agents. "Every morning,
 summarize new issues"; "in an hour, check the deploy." The implementation
@@ -112,16 +112,16 @@ conversations.
 `schedule_wakeup` tool: "nothing to do until the deploy finishes, wake me
 in 10 minutes." The model, mid-task, *chooses* to end the turn and name the
 condition for resuming. This is the agentic version of an await: the model
-yields, the harness resumes it. A self-paced loop mode can work this way:
-each wakeup, the model does an increment of work and schedules the
-next one, with the interval as its own judgment call ("CI takes ~8 minutes,
-so check once in 8 minutes, not sixteen times in 30 seconds").
+yields, the harness resumes it. A self-paced loop mode can work this way.
+On each wakeup, the model does a step of work and schedules the next one,
+choosing the interval itself ("CI takes ~8 minutes, so check once in 8
+minutes, not sixteen times in 30 seconds").
 
-Put plainly, chapter 4's loop ran while *the model* had things to do, and
-chapter 9's system runs while *anything* has things to do. User input
-becomes just one event source among several: task completions, file
-changes, timers, webhooks. Instead of running only when the user hits
-enter, the agent becomes a long-lived process driven by events.
+Chapter 4's loop ran while *the model* had things to do, and chapter 9's
+system runs while *anything* has things to do. User input becomes just one
+event source among several: task completions, file changes, timers,
+webhooks. Instead of running only when the user hits enter, the agent
+becomes a long-lived process driven by events.
 
 ## The rules that keep this safe and sane
 
@@ -129,10 +129,10 @@ Long-running and self-waking agents amplify every earlier chapter's
 concern, so the discipline matters more here:
 
 - **Every wake costs money.** An idle "check again every 60 seconds" loop
-  is a space heater made of API calls. Match wake frequency to how fast the
-  watched thing actually changes; prefer condition triggers over short
-  timers; make no-change wakes cheap (a short array, or a cheap model,
-  Appendix A).
+  is a space heater made of API calls. Match how often the agent wakes to
+  how fast the watched thing changes, and prefer condition triggers over
+  short timers. When a wake finds no change, keep it cheap with a short
+  array or a cheap model (Appendix A).
 - **Notifications, like all steering, must be true and traceable to their
   source.** The model will act on "task b1 finished." If the registry lies
   (a crashed watcher, a dropped exit code), the model builds on a false
@@ -156,10 +156,10 @@ concern, so the discipline matters more here:
 I did not write a v5; the interesting parts are threads and bookkeeping
 rather than new concepts, and the code would double in size for one
 chapter. If you want the exercise, it is a good one: add a `tasks` dict, a
-`background` flag that wraps `subprocess.Popen` and a reader thread,
-a `task_output` tool, and a check at the top of each user turn that drains
-finished-task notices into the next message. Every piece is standard
-Python. The epilogue's full harness includes a minimal version.
+`background` flag that wraps `subprocess.Popen` and a reader thread, and a
+`task_output` tool. Then add a check at the top of each user turn that
+drains notices of finished tasks into the next message. Every piece is
+standard Python. The epilogue's full harness includes a minimal version.
 
 ## What you now know
 
