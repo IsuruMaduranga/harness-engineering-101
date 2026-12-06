@@ -30,11 +30,10 @@ failures. Retrying a 529 is correct; retrying a 400 is a loop that burns
 budget and buries the real error. Your wrapper should distinguish them on
 day one.
 
-The standard mechanics are the same as for any API client, so briefly:
-exponential backoff with jitter (1s, 2s, 4s..., randomized so parallel
-subagents don't stampede in sync), honor `retry-after` when present, cap
-total attempts, and report the *last real error* when giving up, not
-"retries exhausted."
+The standard mechanics are the same as for any API client: use exponential
+backoff with jitter (1s, 2s, 4s..., randomized so parallel subagents don't
+stampede in sync), honor `retry-after` when present, and cap total attempts.
+When you give up, report the *last real error*, not "retries exhausted."
 
 ## How streaming actually works
 
@@ -67,7 +66,7 @@ streaming is presentation: it changes how the reply *travels*, not what
 the array *stores*. The model never knows, and neither does any code above
 `call_llm`.
 
-Two wrinkles worth knowing before you meet them:
+Two complications to know before you meet them:
 
 - **Tool calls stream too, as partial JSON.** The arguments of a
   `tool_use` block arrive as string fragments (`{"pa`, `th": "ma`,
@@ -77,20 +76,19 @@ Two wrinkles worth knowing before you meet them:
   which tool is being called while the arguments are still arriving. Never
   execute from a partially assembled call. Partial output is not output, and
   the next section comes back to that rule.
-- **Streaming stops being optional as requests grow.** The operational
-  surprise is that providers enforce timeouts on non-streaming
-  requests, and a big-context, long-output call (exactly what agents make)
-  can exceed them. Anthropic requires streaming for large `max_tokens`
-  values, and SDKs quietly stream under the hood for long calls. So a
-  production harness ends up streaming *everything* and accumulating,
-  even when no UI wants the deltas. The toy harness gets away without it
-  only because its outputs are modest.
+- **Streaming stops being optional as requests grow.** Providers enforce
+  timeouts on non-streaming requests, and a call with a big context and a
+  long output (the kind agents make) can exceed those timeouts. Anthropic
+  requires streaming for large `max_tokens` values, and SDKs stream under
+  the hood for long calls. So a production harness ends up streaming
+  *everything* and accumulating, even when no UI wants the deltas. The toy
+  harness gets away without it only because its outputs are modest.
 
-The engineering reason to stream even a headless call is that first-token
-latency becomes your health signal. A stream that has produced nothing
-for 60 seconds is distinguishable from a model thinking hard (thinking
-deltas and fine-grained events keep arriving); one connection carries both
-the answer and the liveness check.
+Even for a headless call (one with no UI), streaming gives you a health
+signal: how long the first token takes to arrive. A stream that
+has produced nothing for 60 seconds is distinguishable from a model thinking hard
+(thinking deltas and fine-grained events keep arriving); one connection
+carries both the answer and the liveness check.
 
 ## What's LLM-specific
 
@@ -106,23 +104,23 @@ below the loop, never by re-running a whole round.
 
 **Rate limits are measured in tokens, not requests.** Providers meter
 tokens per minute (input and output separately), so an agent with a fat
-array exhausts limits at a *request rate that looks tiny*. This couples
-Appendix D to chapter 6: context bloat shows up as 429s. It also means
-parallel fan-out (chapter 7) multiplies the pressure by array size. So
-production harnesses cap concurrency and share a token budget above the
-subagent spawner, as well as backing off below it.
+array exhausts limits at a *request rate that looks tiny*. Counting tokens
+instead of requests connects Appendix D to chapter 6: context bloat shows
+up as 429s. It also means parallel fan-out (chapter 7) multiplies the
+pressure by array size. So production harnesses cap concurrency and share a
+token budget above the subagent spawner, as well as backing off below it.
 
 **A streaming failure is a *mid-reply* failure.** The chapter 1 sidebar
-deferred exactly one real problem: with `"stream": true`, the connection
-can die after you have received half an answer, or half a tool call.
-The rule that keeps this simple is that partial output is not output.
-Treat a broken stream as a failed request. Discard the fragment, and never
-append it to the array as if the model said it. (Executing a truncated
-tool call "best effort" is chapter 13's worst case, caused by plumbing.)
-Then retry the whole call. Providers make this affordable: on a retry, the
-prefix you already sent is cache-hit (chapter 5), so re-asking costs a
-fraction of the original. Statelessness plus caching is what makes "just
-retry the whole thing" the right architecture and not a waste.
+deferred one real problem: with `"stream": true`, the connection can die
+after you have received half an answer, or half a tool call. The rule that
+keeps this simple is that partial output is not output. Treat a broken
+stream as a failed request. Discard the fragment, and never append it to
+the array as if the model said it. (Executing a truncated tool call "best
+effort" is chapter 13's worst case, caused by plumbing.) Then retry the
+whole call. Providers make this affordable: on a retry, the prefix you
+already sent hits the cache (chapter 5), so re-asking costs a fraction of
+the original. Statelessness plus caching is what makes "just retry the
+whole thing" the right architecture and not a waste.
 
 **Long requests need long timeouts, and one more distinction.** A
 frontier model thinking hard over a big array can legitimately take
@@ -139,7 +137,7 @@ epilogue, with one thing different: the line that used to open the connection
 now calls a version that retries. The full runnable file is
 [`harness/appendix-d/harness.py`](https://github.com/IsuruMaduranga/harness-engineering-101/blob/main/src/harness/appendix-d/harness.py), and you run
 it exactly like before (`python3 harness.py`). The difference is that it no
-longer crashes on a transient network error. Two small functions do the
+longer crashes on a temporary network error. Two small functions do the
 work:
 
 ```python
@@ -188,15 +186,15 @@ def call_with_retries(body, max_attempts=6):
 `call_once` makes one POST and sorts whatever comes back (a reply, an error
 status, or a dead socket) into either the JSON you wanted or one `ApiError`
 tagged "try again" or "give up". `call_with_retries` runs it in a loop and
-only retries the ones worth retrying. Inside the harness, `call_llm` still
+only retries the errors worth retrying. Inside the harness, `call_llm` still
 builds the body, sets the cache breakpoint, and prints the usage line; its one
 network call is now `call_with_retries(body)` instead of a bare `urlopen`.
 
 Two lines are easy to get wrong, and the first is `retryable`. A network
-drop, or one of the `RETRYABLE_STATUS` codes, is worth another go; a 400 or
-a 401 is your bug or your key, so it raises on the first try instead of
-wasting five attempts and hiding the real error. The second is the `except`
-line: it catches `http.client.HTTPException`, not only
+drop, or one of the `RETRYABLE_STATUS` codes, is worth another try; a 400 or
+a 401 is your bug or your key, so the wrapper raises on the first try
+instead of wasting five attempts and hiding the real error. The second is
+the `except` line: it catches `http.client.HTTPException`, not only
 `urllib.error.URLError`. The most common real drop (`RemoteDisconnected` in
 the middle of a reply) is an `HTTPException`, not a `URLError`, so catching
 only `URLError` misses the crash you wrote the retry loop to handle.
