@@ -22,8 +22,8 @@ traps that make it an advanced topic rather than chapter 5½.
 
 ## The routing table
 
-Think of it as a column in your harness's design, next to every LLM call
-site:
+Think of model routing as a column in your harness's design, next to every
+place you call an LLM:
 
 | Job | Difficulty profile | Typical brain |
 |---|---|---|
@@ -40,10 +40,11 @@ Two rules matter more than the table itself:
 that is 10% worse loses a little context. A safety verdict that is 10%
 worse approves `rm -rf`. The classifier job *looks* small (one yes/no),
 but the risk is lopsided: a wrong "yes" is far worse than a wrong "no."
-That's why chapter 13 wraps it in verification and fail-closed defaults.
-You only put a cheap model in a high-risk role when you have those extra
-checks around it. Meanwhile the recap job can be wrong daily and nobody is
-harmed. The consequence of a mistake sets the floor, not the token count.
+That's why chapter 13 wraps the classifier in verification and fail-closed
+defaults. You only put a cheap model in a high-risk role when you have
+those extra checks around it. Meanwhile the recap job can be wrong daily
+and nobody is harmed. The consequence of a mistake sets the floor, not the
+token count.
 
 **A delegated task worth doing is worth a capable model.** The tempting
 mistake is routing subagent work to the cheapest tier because it is
@@ -52,11 +53,10 @@ the main loop builds on it, and you spend frontier tokens debugging a
 haiku-sized mistake. This happened to me while testing One Code, and the
 reason is that the main model usually trusts what its subagent reports.
 Pairing a weak subagent with a strong main model is a bad idea. My working
-rule now is to route
-*down* for jobs whose output you can verify cheaply or whose failure is
-cosmetic, and to stay *up* for anything whose report the main loop will
-trust blindly (chapter 7's whole design is that the parent cannot check
-the child's work). One Code applies this rule on its own. It picks the
+rule now is to route *down* when you can verify the output cheaply or when
+failure is cosmetic, and to stay *up* whenever the main loop will trust the
+report blindly. Chapter 7's whole design is that the parent cannot check
+the child's work. One Code applies this rule on its own. It picks the
 cheapest model whose measured capability is within a set gap of the
 session's model, and it never picks the smallest models.
 
@@ -65,14 +65,14 @@ session's model, and it never picks the smallest models.
 Routing is only half of the work. The other half is that the same harness
 should not send the exact same array to different models.
 
-Chapter 14 touched on the reason: weaker models need more body. Concretely,
-in a harness that runs on multiple tiers
-([One Code](https://github.com/IsuruMaduranga/one-code) runs the same loop
-on frontier models and on cheap local ones), the request itself is tiered:
+Chapter 14 touched on the reason: weaker models need more body.
+[One Code](https://github.com/IsuruMaduranga/one-code), for example, runs
+the same loop on frontier models and on cheap local ones. In a harness
+that runs on multiple tiers, the request itself is tiered:
 
 - **System prompt tiers.** The frontier model gets the lean prompt; it
   does not need three paragraphs on how to use tools. The mid-tier prompt
-  adds worked examples and firmer procedural scaffolding; the low-tier
+  adds worked examples and firmer step-by-step scaffolding; the low-tier
   prompt is close to a checklist. The policies are the same; only the
   level of instruction changes.
 - **Tool set tiers.** The tool list can change with the tier too, but test
@@ -83,7 +83,7 @@ on frontier models and on cheap local ones), the request itself is tiered:
   scaffolding for weak models as a guess to test, model by model.
 - **Steering density.** Reminders that a frontier model treats as noise
   are what a small model depends on. The reminder queue (chapter 8) can
-  carry tier-dependent traffic.
+  send different reminders for each tier.
 
 The general rule is that **capability and scaffolding trade off.** As
 models improve, the harness needs less scaffolding, and a harness that
@@ -95,16 +95,15 @@ machinery, which is why it is an appendix.
 
 - **Dialect drift.** Cheap-model calls often go to *different providers*
   (a local model, a budget API), so your chapter 1 dialect layer gets
-  exercised. Beware silent parameter incompatibilities: one provider's
+  exercised. Watch out for silent differences in parameters: one provider's
   optional field is another's hard error (temperature and reasoning
   settings are the classic offenders). Fail loudly per provider; never let
   a routing layer silently swap providers on a safety-relevant call.
 - **Account for the invisible calls.** The classifier, summarizer and recap
   calls never appear in the conversation, but all of them appear on the
-  bill.
-  Count every out-of-band call into the same usage accounting as the main
-  loop (chapter 12's capture should see them too), or your cost dashboard
-  is fiction.
+  bill. Include all invisible calls in the same usage accounting as the
+  main loop (chapter 12's capture should see them too), or your cost
+  dashboard is fiction.
 - **Pin versions per job.** "Upgrade the main model" should not silently
   change the safety classifier's behavior. Each seat in the routing table
   is its own dependency with its own upgrade test.
