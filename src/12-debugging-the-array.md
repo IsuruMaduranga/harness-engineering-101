@@ -53,7 +53,7 @@ notes from production:
   class of bugs comes from the gap between "what my code assembled" and
   "what left the machine." This is also chapter 10's transparency question
   in practice: if a framework will not let you see this point, you cannot
-  debug it at this level.
+  debug at this level.
 - **Capture responses too, especially `usage`.** The response tells you the
   stop reason (chapter 4's control signal), and usage tells you how the
   cache did, which is the next section.
@@ -73,7 +73,7 @@ misplaced.
 The response's `usage` block reports how the input was billed, including
 `cache_read_input_tokens`. This is where you verify that chapter 5's
 caching actually works. On any round after the first, cache reads should be
-nearly the whole input. So plot it, or just print it per round:
+nearly the whole input. So plot that number, or print it per round:
 
 ```
 round 12: input 84,213 | cache_read 82,900 ✓
@@ -85,8 +85,8 @@ else shows it*. There's no error and no behavior change; it only costs
 money. The cause could be a timestamp that crept into the system prompt, a
 tool list serialized in a different order, or some feature that "helpfully"
 edited an old message. Before you hunt, diff the two captured requests. If
-the bytes are identical, the miss happened on the provider's side, which it
-sometimes does. Production harnesses watch `cache_read_input_tokens`
+the bytes are identical, the miss was on the provider's side, which happens
+sometimes. Production harnesses watch `cache_read_input_tokens`
 continuously.
 [One Code](https://github.com/IsuruMaduranga/one-code) shows the cache-hit
 rate in its status line, on the theory that you should see this number
@@ -112,12 +112,12 @@ the experimental method for prompts:
 This is chapter 1's "you can edit assistant messages and the model can't
 tell," used as a lab technique: you can edit *history itself* and
 ask "what would you have done if the past were this instead?" (Sampling is
-random, so run the interesting cases a few times; temperature 0 tightens it
-further where the model lets you set it. On models that sign their thinking
-blocks, remove the thinking blocks from the request before you edit it, or
-the provider rejects it.) A `replay.py` that loads, optionally tweaks, and resends a
-captured request is thirty lines, and it converts prompt debugging from
-folklore ("try rewording it?") into experiments.
+random, so run the interesting cases a few times; setting temperature to 0
+reduces that randomness further where the model allows it. On models that
+sign their thinking blocks, remove those blocks before you edit the request,
+or the provider rejects it.) A `replay.py` that loads, optionally tweaks,
+and resends a captured request is thirty lines, and it converts prompt
+debugging from folklore ("try rewording it?") into experiments.
 
 ## Fidelity tests: pinning the array in CI
 
@@ -135,11 +135,11 @@ strict, and all of them are cheap because no real model is involved:
 - **Placement:** the tool schemas are in sorted order; the system prompt is
   exactly the text you expect; reminders land at the bottom (chapter 8),
   never the top.
-- **Bytes:** for prefix-critical regions, assert on the exact string. The
-  same request twice must produce byte-identical prefixes; a session's
-  turn-2 prefix must extend turn-1's. This is chapter 5 as a unit test, and
-  it turns "someone's refactor quietly broke caching" from a mystery into a
-  red X.
+- **Bytes:** for parts where the prefix cannot change, assert on the exact
+  string. The same request twice must produce byte-identical prefixes; a
+  session's turn-2 prefix must extend turn-1's. This is chapter 5 as a unit
+  test, and it turns "someone's refactor quietly broke caching" from a
+  mystery into a red X.
 
 One more fidelity variant from my own work: when the goal is *compatibility*
 (One Code aims to be Claude Code-compatible), you need a reference to
@@ -155,10 +155,10 @@ Two places the "look at the array" rule needs extra plumbing:
 
 **Subagents** (chapter 7): the parent sees only the report, by design, so
 when a child returns a wrong answer, capture is your only window into its
-thirty rounds. Persist every child's transcript (they are just arrays;
-sessions are files) keyed by the spawning tool call, and make them
-inspectable. From there, you find the round where the child went wrong, and
-the cause is usually one of the same three: never in its array (a bad task
+thirty rounds. Save every child's transcript, keyed by the spawning tool
+call, so you can inspect each one (transcripts are just arrays; sessions are
+files). From there, you find the round where the child went wrong, and the
+cause is usually one of the same three: never in its array (a bad task
 briefing from the parent, most common), mangled in its array, or model
 failure.
 
@@ -168,11 +168,11 @@ drained. The question "why did the model think a file changed?" is answered
 in the queue log; the array only shows the sentence that arrived.
 
 For teams, the grown-up form of all this is a tracing UI (LangSmith,
-Langfuse, OTel-based setups) that draws turns, tool calls, children, and
-token costs on a timeline. These are useful, and by all means adopt one.
-But a tracing UI is a *viewer* over exactly what this chapter built:
-captured requests, responses, and events. The capture is what lets you
-debug, and the UI makes it more convenient to look at.
+Langfuse, OpenTelemetry-based setups) that draws turns, tool calls,
+children, and token costs on a timeline. Those tools are useful, and by all
+means adopt one. But a tracing UI is a *viewer* over what this chapter
+built: captured requests, responses, and events. The capture is what lets
+you debug, and the UI makes it more convenient to look at.
 
 ## What you now know
 
@@ -184,7 +184,7 @@ debug, and the UI makes it more convenient to look at.
   cost bugs.
 
 Part III covered the ecosystem: what wraps the array, what extends it, and
-how to see it. Part IV starts with the question all this visibility was
+how to see it. Part IV starts with the problem all this visibility was
 preparing for: the loop can now act on the real world with real
 consequences, and some of what it wants to do, it should not be allowed to
 do.
