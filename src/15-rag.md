@@ -28,9 +28,9 @@ payoff, because you now have the one sentence that organizes all of it:
 
 In this series' vocabulary, the original pattern is that the harness
 retrieves before the model speaks. The user asks a question. The harness
-(not the model) searches a document store for relevant chunks, and the
-winners get pasted into the array next to the question. The model then
-answers, now "grounded" in text it was handed.
+(not the model) searches a document store for relevant chunks and pastes
+the winners into the array next to the question. The model then answers,
+now "grounded" in text it was handed.
 
 ```python
 def rag_answer(question):
@@ -43,11 +43,10 @@ def rag_answer(question):
 
 This is chapter 6's memory-file injection, with a search step choosing
 what to inject. There is no loop, no tools, no agent. RAG predates all of
-them; it became the standard pattern for the GPT-3.5-era chatbot, where the
-model got
-exactly one shot at the array, so the harness had to guess, up front,
-everything the model might need. Call this the **push** model: the body
-guesses what's needed and stuffs it into the array.
+them and became the standard pattern for the GPT-3.5-era chatbot. In that
+setup, the model got one shot at the array, so the harness had to guess,
+up front, everything the model might need. Call this the **push** model:
+the body guesses what's needed and stuffs it into the array.
 
 The famous machinery all lives inside that `search()` call. **Embeddings**:
 turn text into vectors such that similar meanings land near each other, so
@@ -56,10 +55,11 @@ words. **Chunking**: split documents into retrievable pieces. **Vector
 database**: store the vectors, find nearest neighbors fast. This is all
 real engineering, but it's *search-index engineering*: none of it touches
 the model or the loop. Embedding search is one search method among
-several, better than keyword search at synonyms and fuzz, worse at exact
-identifiers and rare tokens (which is why production search is usually
-**hybrid**: run both, merge). If you remember that an embedding index is
-"grep for meaning," you know enough to build with it.
+several, better than keyword search at synonyms and loose phrasing, and
+worse at exact identifiers and rare tokens. That tradeoff is why
+production search is usually **hybrid**: run both, merge. If you remember
+that an embedding index is "grep for meaning," you know enough to build
+with it.
 
 ## The zoo, decoded
 
@@ -88,10 +88,10 @@ decision to the model.
 
 This series built an agent that reads files *on demand*: the model
 notices it needs `backoff.ts`, calls a tool, and the result lands in the
-array. Apply that to documents and you have **agentic retrieval**: expose
-`search_docs` as a chapter 3 tool, and let the *model* decide what to look
-up, read the results, and search again with a refined query if the first
-pass missed.
+array. Apply that pattern to documents and you have **agentic retrieval**:
+expose `search_docs` as a chapter 3 tool. The *model* then decides what to
+look up, reads the results, and searches again with a refined query if the
+first pass missed.
 
 ```mermaid
 flowchart TD
@@ -110,14 +110,14 @@ flowchart TD
 ```
 
 Push versus pull is the real dividing line in this whole subject, and the
-trade is exactly the one you already know from chapter 6 ("don't inject
+tradeoff is the same one you already know from chapter 6 ("don't inject
 what the model can fetch"):
 
 **Pull wins on quality**, for the same reason a librarian beats a
-conveyor belt. The push harness must guess relevance from the question
-alone, in one shot, before any reasoning happens, and if it guesses wrong,
-the model answers confidently from the wrong pages. The pull model
-formulates its *own* queries mid-reasoning, sees the results, notices they
+conveyor belt. The push harness must guess what is relevant from the
+question alone, in one shot, before any reasoning happens. If it guesses
+wrong, the model answers confidently from the wrong pages. The pull model
+writes its *own* queries mid-reasoning, sees the results, notices they
 are off, and searches again, so the retrieval has a feedback loop in it.
 Multi-hop questions ("compare our refund policy with the one we had before
 the rebrand") are nearly impossible to pre-fetch and natural to pull.
@@ -131,10 +131,10 @@ loop at all: batch pipelines, one-shot API products, strict latency
 budgets.
 
 So the design rule is to pull when reasoning should steer the reading,
-and push when the reading is predictable. The two also compose. A fine
-pattern is a cheap push (paste an obviously relevant page) plus pull tools
-for everything else. A coding agent already works this way: the memory
-file is push and grep is pull.
+and push when the reading is predictable. You can also combine the two. A
+fine pattern is a cheap push (paste an obviously relevant page) plus pull
+tools for everything else. A coding agent already works this way: the
+memory file is push and grep is pull.
 
 The last connection is one chapter 7 promised: when the pulling gets long,
 do it in a subagent. Searching a large document set produces a lot of
@@ -149,18 +149,18 @@ I picked RAG for the finale because it's the cleanest demonstration of
 what this series has tried to teach, even if you won't build one tomorrow.
 From outside, RAG looks like a subfield, with its own acronym, vendors,
 and list of types to memorize. From inside the harness view, it's fifteen
-chapters of familiar parts. There's a stateless array (ch. 1) that must be
-filled and a budget (ch. 6) that forces selection, then push injection
-(ch. 6 memory, ch. 8 steering) or pull tools (ch. 3) in a loop (ch. 4),
-maybe forked (ch. 7). The only genuinely new piece is the search index
-with its quality knobs, and that isn't an AI component at all.
+chapters of familiar parts. There's a stateless array (ch. 1) to fill and
+a budget (ch. 6) that forces you to choose. You fill it with push
+injection (ch. 6 memory, ch. 8 steering) or pull tools (ch. 3) in a loop
+(ch. 4), maybe forked (ch. 7). The only new piece is the search index with
+its quality knobs, and that isn't an AI component at all.
 
 The same collapse happens to most of the field's proper nouns when you
 look from in here: frameworks (ch. 10), MCP and skills (ch. 11),
 multi-agent systems (ch. 7), agentic this and autonomous that. The next
 acronym will arrive on schedule. When it does, ask the questions this
 series trained you to ask: *what ends up in the array? who decides, brain
-or body? what does it cost, and what enforces it?* Their answers tell you
+or body? what does it cost, and what enforces it?* Those answers tell you
 where anything fits.
 
 ## What you now know
