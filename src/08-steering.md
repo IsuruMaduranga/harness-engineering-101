@@ -16,7 +16,7 @@ of the problem:
 - A standing rule ("never commit without asking") was stated 80,000 tokens
   ago. Context rot (chapter 6) means it has effectively faded.
 - The task has twelve steps, and around step seven the model, deep in a
-  debugging rabbit hole, loses the thread of what remains.
+  debugging rabbit hole, loses track of the remaining steps.
 
 In a chat product, none of this matters; the human course-corrects every
 turn. In an agent running forty rounds unattended, the drift builds up. The
@@ -63,8 +63,8 @@ in the system prompt. There are three reasons, all from earlier chapters:
    reminder actually fixes context rot, instead of just passing a message
    along.
 3. **Timing.** The system prompt is set per request, but what you usually
-   want is to react to an *event* between two rounds, which is exactly
-   where the next user-side message is about to be built anyway.
+   want is to react to an *event* between two rounds, when the harness is
+   already building the next user-side message anyway.
 
 The important discipline is to send all steering through a queue
 instead of pasting strings into the array one at a time. A production
@@ -81,23 +81,23 @@ turn out to be "enqueue a reminder."
 
 ## What production harnesses steer with
 
-To keep this concrete, here are the kinds of reminders a production coding
-agent injects:
+Here are the kinds of reminders a production coding agent injects:
 
 - **File-change notices.** A watcher detects that an open file changed on
-  disk; next round, the model is told which file, and that its cached
-  picture is stale. (This pairs with a deterministic guard in chapter 13
-  that *blocks* edits based on stale reads. Both exist because informing
-  the brain and blocking the hand are separate jobs.)
-- **Rule refreshers.** Standing constraints re-attached near critical
-  moments rather than trusted to survive from the top of the array.
+  disk; next round, the harness tells the model which file changed and that
+  its cached picture is stale. (This pairs with a deterministic guard in
+  chapter 13 that *blocks* edits based on stale reads. Both exist because
+  informing the brain and blocking the hand are separate jobs.)
+- **Rule refreshers.** The harness repeats standing constraints near
+  critical moments instead of trusting them to survive from the top of the
+  array.
 - **Session context.** The memory file (chapter 6) itself arrives wrapped in
   a system-reminder block inside the first user message: labeled machine
   context on the user channel, top of conversation but *not* in the system
   prompt.
 - **Mode changes.** "The user switched you to plan mode; don't edit files
-  until further notice" is a reminder, not a new system prompt, for exactly
-  the caching reason above.
+  until further notice" is a reminder, not a new system prompt, for the
+  same caching reason.
 
 The general pattern is that **events in the body become sentences in the
 array.** That is the whole interface between the harness's event-driven
@@ -135,15 +135,15 @@ cleanest example of self-steering I have.
 
 ## Steering the other brain: OpenAI's developer role
 
-One more thread to connect is the `developer` role in OpenAI's newer API,
-distinct from `user` and the now-deprecated `system` name. It carries
-messages from the application author, with authority above the user's and
-below the platform's. If you are targeting OpenAI models, mid-conversation
-harness guidance can ride as a developer message instead of a tagged block
-inside a user message. That is the same idea this chapter built by
-convention, made an official part of the wire format. Anthropic has since
-added the same thing: its newer models accept `system` messages in the
-middle of a conversation, with placement rules of their own.
+The `developer` role in OpenAI's newer API is distinct from `user` and the
+now-deprecated `system` name. It carries messages from the application
+author, with authority above the user's and below the platform's. If you are
+targeting OpenAI models, the harness can send mid-conversation guidance as a
+developer message instead of a tagged block inside a user message. That is
+the same idea this chapter built by convention, made an official part of the
+wire format. Anthropic has since added the same thing: its newer models
+accept `system` messages in the middle of a conversation, with placement
+rules of their own.
 
 There are two caveats, and the first is the one chapter 2 keeps insisting
 on: the roles' authority ordering is *trained* behavior, and nothing
@@ -163,11 +163,12 @@ Steering is tempting, and from experience I can say that over-steering is
 a real failure mode. Every reminder spends tokens, and a model buried in
 machine-generated notes starts treating them like background noise.
 Reminders keep their effect when they are rare, specific and true. I use
-two simple rules: trigger a reminder from an *event* rather than a schedule
-("file changed," not "every round, remind it to be careful"), and if you
-find yourself injecting the same reminder constantly, move that content
-into the system prompt or a tool description instead. A reminder you need
-all the time points to a design problem, and more steering won't fix it.
+two simple rules. First, trigger a reminder from an *event* rather than a
+schedule ("file changed," not "every round, remind it to be careful").
+Second, if you find yourself injecting the same reminder constantly, move
+that content into the system prompt or a tool description instead. A
+reminder you need all the time points to a design problem, and more
+steering won't fix it.
 
 My clearest case of over-steering was read-before-write. A harness should
 refuse an edit to a file the model has not read, with a tool error and a
@@ -176,7 +177,7 @@ applied that rule to every file, including files the model had created a
 moment earlier. So the model would create a file, try to edit it, get
 refused, read back what it had written, and only then edit. Now creating a
 file needs no read, and a file the model just wrote counts as read, so it
-can edit it straight away.
+can edit that file right away.
 
 ## What you now know
 
