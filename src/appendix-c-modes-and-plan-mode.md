@@ -9,8 +9,8 @@ Chapter 13 mentioned **permission modes** as the answer to approval
 fatigue: a session-level dial the user sets, from "ask me about
 everything" to "run free." This appendix looks closer at modes as a
 mechanism, and at the one mode interesting enough to deserve its own
-essay: plan mode. It sits in the appendix because the specifics are
-coding-agent-shaped; the underlying idea (the body has operating states)
+essay: plan mode. It sits in the appendix because the details are specific
+to coding agents. The underlying idea (the body has operating states)
 transfers anywhere, but the worked example is code.
 
 ## A mode is a body state, not a brain state
@@ -27,18 +27,18 @@ coding agent:
 | auto / full | auto | auto | classifier + reflexes (ch. 13) | flow state |
 | plan | auto | refused | read-only commands only | think, don't touch |
 
-The implementation is exactly where you would put it: the gate from
-chapter 13 takes the mode as an input. Three engineering notes make modes
-work in practice:
+The implementation is where you would put it: the gate from chapter 13
+takes the mode as an input. Three engineering notes make modes work in
+practice:
 
 - **The brain must be told, on the body's channel.** A mode switch
   mid-session becomes a steering reminder (chapter 8): "the user switched
-  to plan mode; do not modify anything until further notice." It is not a
-  system prompt edit, for chapter 5's caching reason. But remember chapter
-  13's hierarchy: the reminder is *advice* so the model behaves sensibly;
-  the gate is the *enforcement*. You always need both. A mode that exists
-  only in the prompt is a suggestion; a mode that exists only in the gate
-  is a source of baffling refusals.
+  to plan mode; do not modify anything until further notice." The harness
+  does not edit the system prompt, for the caching reason in chapter 5. But
+  remember chapter 13's hierarchy: the reminder is *advice* so the model
+  behaves sensibly; the gate is the *enforcement*. You always need both. A
+  mode that exists only in the prompt is a suggestion; a mode that exists
+  only in the gate causes confusing refusals.
 - **Switching must be one keystroke.** Modes fight approval fatigue only
   if changing them is cheaper than clicking "yes" repeatedly
   (Claude Code cycles modes on a single hotkey). A buried setting becomes
@@ -48,8 +48,8 @@ work in practice:
   per project (chapter 13's rule). A repository can ship "this project
   defaults to ask" the same way it ships a linter config. But watch the
   trust question: config that *grants* autonomy is config an attacker can
-  commit. So production harnesses refuse to read permission grants from repo
-  files, or gate them behind user confirmation.
+  commit. So production harnesses refuse to read permission grants from
+  repo files, or require the user to confirm them.
 
 ## Plan mode: approve the intention, not the keystrokes
 
@@ -62,8 +62,8 @@ read-only state. The agent explores freely (reads, searches and subagents
 are all safe), then produces a *plan*: the files it will change, the
 approach, the risks. The plan is presented as a document. The human
 reviews and approves *it*, once. Then the body switches to an execution
-mode, and the loop carries the plan out, usually with edit-level prompts
-waved through because the intention was already reviewed.
+mode, and the loop carries the plan out. Usually the gate lets edits
+through without asking, because the human already reviewed the intention.
 
 Plan mode is useful for four reasons:
 
@@ -84,14 +84,14 @@ Plan mode is useful for four reasons:
   is also *detectable*: a hook or reflex can flag "editing a file the plan
   never mentioned."
 - **Interruption becomes cheap.** Approve-then-execute has a natural
-  checkpoint: rejecting the plan costs nothing, versus unwinding a
+  checkpoint: rejecting the plan costs nothing compared to undoing a
   half-applied change. In the transaction terms of Appendix B, plan mode
   makes the intention itself the first transaction.
 
-The failure mode to design against is **plan-and-forget**. A plan approved
-against the codebase as it was ten minutes ago can be invalidated by the
-world (a teammate's push, a failing dependency install). Execution still
-needs chapter 13's reflexes live: the plan authorizes intent, not stale
+The failure mode to design against is **plan-and-forget**. The world can
+invalidate a plan approved against the codebase ten minutes ago (a
+teammate's push, a failing dependency install). Execution still needs
+chapter 13's reflexes live: the plan authorizes intent, not stale
 assumptions. Production plan modes re-verify as they go, and treat "the
 plan no longer matches reality" as a stop-and-replan event, not something
 to push past.
