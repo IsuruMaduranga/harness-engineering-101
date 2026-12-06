@@ -34,12 +34,12 @@ that live in *another program*.
 An MCP **server** is a small external process (or remote service) that
 speaks a JSON-RPC protocol. The harness, as MCP **client**, launches or
 connects to it and asks `tools/list`. The server replies with tool
-definitions: name, description, JSON schema. That is exactly chapter 3's
-tool format. The harness merges these into the tool list it
-sends the model, prefixed to avoid collisions (`jira__create_issue`). When
-the model calls one, the harness forwards the call to the server
-(`tools/call`) instead of its own dispatch table, and relays the result
-back as an ordinary `tool_result`.
+definitions: name, description, JSON schema. That is chapter 3's tool
+format. The harness merges these into the tool list it sends the model,
+prefixed to avoid collisions (`jira__create_issue`). When the model calls
+one, the harness forwards the call to the server (`tools/call`) instead of
+its own dispatch table, and relays the result back as an ordinary
+`tool_result`.
 
 ```mermaid
 flowchart LR
@@ -53,17 +53,16 @@ flowchart LR
 
 So the entire trick is that the dispatch table from chapter 3 got a
 network hop. The model cannot tell a built-in tool from an MCP tool; both
-are schemas in, results out. What MCP actually bought the ecosystem is the
-economics: the Jira integration is written once, by anyone, and works in
-every MCP-speaking harness. Tools became an ecosystem instead of a feature
-list.
+are schemas in, results out. What MCP changed is the economics: anyone can
+write the Jira integration once, and it works in every MCP-speaking
+harness. Tools became an ecosystem instead of a feature list.
 
 I want to add two working notes about MCP. First, MCP servers also offer
 *resources* (readable data, like files) and *prompts* (reusable
 templates); tools carry most of the real traffic. Second, an MCP server is
 code you are wiring into your agent's body, with all the trust questions
-of any dependency, plus new ones: its tool descriptions go into your array
-(a channel for injected instructions) and its results come back as "world
+of any dependency, plus new ones. Its tool descriptions go into your array
+(a channel for injected instructions), and its results come back as "world
 truth." Chapter 13 takes that seriously; here, just note that plugging in
 limbs from strangers is a security decision.
 
@@ -80,13 +79,13 @@ most are irrelevant to most sessions. Pasting your 3,000-token release
 runbook into every array, on the chance the user says "cut a release," is a
 serious waste of budget.
 
-A **skill** is the budget-respecting version: a folder with a markdown file
-of instructions (plus optional scripts and templates), with a name and a
+A **skill** avoids that waste: a folder holding a markdown file of
+instructions (plus optional scripts and templates), with a name and a
 one-line description. At session start, the harness injects *only the
-names and descriptions*: a menu, a few hundred tokens for dozens of skills.
-When the task matches one, the model asks for it (via a `skill` tool call,
-or the user types `/release`), and only *then* does the full body of
-instructions enter the array, where the model follows it.
+names and descriptions*: a menu, a few hundred tokens for dozens of
+skills. When a task matches a skill, the model asks for it with a `skill`
+tool call (or the user types `/release`). Only *then* does the full body
+of instructions enter the array for the model to follow.
 
 The mechanism deserves a name because you will use it constantly:
 **progressive disclosure**. You keep the index in context and pull the
@@ -98,24 +97,25 @@ shell tool. The skill teaches *when and how*, and existing tools do the
 work, so instructions compose with capabilities.
 
 Skills are also the cheapest extension point for *users*, which is why the
-convention (a `skills/` folder in a project or home directory, discovered
-by the harness) has spread fast. Writing one means writing a markdown
+convention has spread fast: a `skills/` folder in a project or home
+directory, discovered by the harness. Writing one means writing a markdown
 file, so users get automation without programming.
 
 ## Deferred loading: the tool list on a diet
 
 To solve the hundred-tools problem, notice that a tool's *schema* only
-needs to be in the array when the model is about to use it. The rest of the
-time, it can be represented by something much smaller: a name, or nothing at
-all.
+needs to be in the array when the model is about to use it. The rest of
+the time, the harness can represent the tool with something much smaller:
+a name, or nothing at all.
 
 **Deferred tool loading** (Anthropic's Tool Search, and equivalents) works
 like the skills menu, one level down. The array carries a compact list of
 deferred tool *names* plus one real tool: `tool_search`. When the model
-needs, say, spreadsheet capabilities, it searches; the harness returns the
-matching schemas and, on providers that support it, activates them for
-subsequent requests. A hundred connected tools ride as a hundred short
-lines plus one searcher, instead of a hundred full JSON schemas.
+needs, say, spreadsheet capabilities, it searches. The harness returns the
+matching schemas and, on providers that support deferred loading,
+activates them for later requests. A hundred connected tools ride as a
+hundred short lines plus one searcher, instead of a hundred full JSON
+schemas.
 
 One Code carries this as its
 [`tool-search`
@@ -123,21 +123,22 @@ extension](https://github.com/IsuruMaduranga/one-code/tree/v0.10.0/extensions/re
 a searcher tool plus the append-only activation below, if you want to read
 one wired up.
 
-There's a wrinkle worth knowing, even if you never implement it. Once a
-tool's schema is *activated* into the conversation, it has to stay available
-and stable for the rest of the session (the model might call it twenty
-rounds later, and chapter 5 punishes churn in the request). So deferred
-loading only ever adds schemas to the array and never swaps one out.
-Caching makes activation a one-way operation, because removing a schema
-later would break the prefix.
+Deferred loading has one detail worth knowing, even if you never implement
+it. Once a tool's schema is *activated* into the conversation, it has to
+stay available and stable for the rest of the session. The model might
+call that tool twenty rounds later, and chapter 5 punishes churn in the
+request. So deferred loading only ever adds schemas to the array and never
+swaps one out. Caching makes activation a one-way operation, because
+removing a schema later would break the prefix.
 
-You may have noticed a conflict with chapter 5, which said that changing the
-tool list loses the cache. Both are true, and the provider decides which one
-you get. With native support, you declare the deferred tools up front and
-mark them as deferred. They stay outside the cached prefix until a reference
-in the conversation activates one, so a load costs only the reference.
-Without that support, loading a tool rewrites the tool list, and the next
-request pays for the whole prefix again.
+You may have noticed a conflict with chapter 5, which said that changing
+the tool list loses the cache. Both statements are true, and whether
+loading a tool breaks the cache depends on the provider. With native
+support, you declare the deferred tools up front and mark them as
+deferred. They stay outside the cached prefix until a reference in the
+conversation activates one, so a load costs only the reference. Without
+that support, loading a tool rewrites the tool list, and the next request
+pays for the whole prefix again.
 
 MCP, skills, and deferred loading all use the same pattern at three levels
 (tools, instructions, and schemas): **keep a short index in the array, keep
@@ -152,13 +153,14 @@ chooses*.
 
 A hook is a user-supplied script bound to a lifecycle event of the loop.
 The harness defines the events; Claude Code's set is a good reference:
-before a tool call, after a tool call, when the user submits a prompt, when
-the turn ends, when the session starts, and so on. At each event, the
-harness runs the script and hands it a JSON description of what's happening
-on stdin. Its exit code and output can do one of three things: *observe*
-(log it), *augment* (add a message, injected as chapter 8 steering), or
-*veto* (block the tool call and tell the model why). Some hook protocols go
-one step further and let a hook rewrite the tool's input.
+before a tool call, after a tool call, when the user submits a prompt,
+when the turn ends, when the session starts, and so on. At each event, the
+harness runs the script and writes a JSON description of the event to
+stdin. The script's exit code and output can do one of three things:
+*observe* (log it), *augment* (add a message, injected as chapter 8
+steering), or *veto* (block the tool call and tell the model why). Some
+hook protocols go one step further and let a hook rewrite the tool's
+input.
 
 Hooks matter even when you could ask the model to do the same thing,
 because the model is probabilistic. "Always run the formatter after
