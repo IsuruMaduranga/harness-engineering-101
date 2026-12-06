@@ -25,9 +25,9 @@ It is not an accident that agents got good at coding first. The domain is
 almost surprisingly well suited to the loop from chapter 4:
 
 - **The world is text.** Code, configs, logs, diffs, docs: everything the
-  agent must perceive serializes losslessly into the array. There are no
-  cameras or robots, and a coding agent's "perception problem" was solved
-  by `cat`.
+  agent needs to see goes into the array without losing any detail. There
+  are no cameras or robots, and a coding agent's "perception problem" was
+  solved by `cat`.
 - **The world pushes back, cheaply and honestly.** Compilers, test suites,
   linters, and type checkers are free sources of truth: run them and the
   array receives an objective, detailed verdict on the agent's last action.
@@ -40,7 +40,7 @@ almost surprisingly well suited to the loop from chapter 4:
   free: the entire world state is files in a version-controlled directory.
   `git checkout` undoes an afternoon. Compare a robotics harness, where the
   world has no undo, and notice how much of chapter 13 the filesystem
-  quietly gave us.
+  gave us.
 
 When you evaluate "agents for X" in any other domain, this list is the
 checklist: how much of X's world is text, does X give fast honest feedback,
@@ -62,13 +62,14 @@ matches twice). That constraint turns hallucination into a loud, harmless
 error. The edit tool's design *is* a guardrail, because the shape of a tool
 shapes how the model behaves.
 
-**Search as a core sense.** Real repositories dwarf the context
-budget (chapter 6), so the body needs fast, targeted perception: glob by
-name, grep by content, with results as compact hit-lists rather than file
-dumps. (Whether that is a dedicated tool or the shell's own `grep` is a
-separate question, and I come back to it below.) Cheap senses are what make "pull, don't push" (chapters 6 and 15)
-actually work; a model with good grep reads 2% of the codebase instead of
-loading 100%.
+**Search as a core sense.** Real repositories are far larger than the
+context budget (chapter 6), so the body needs fast, targeted perception:
+finding files by name (glob) and searching inside them (grep), with
+results as compact lists of matches rather than file dumps. (Whether that
+is a dedicated tool or the shell's own `grep` is a separate question, and I
+come back to it below.) Cheap senses are what make "pull, don't push"
+(chapters 6 and 15) actually work; a model with good grep reads 2% of the
+codebase instead of loading 100%.
 
 **LSP: the IDE's nervous system, rewired.** The Language Server Protocol
 is how editors get diagnostics, go-to-definition, and references from
@@ -77,18 +78,19 @@ harness is one too. The headline use is the **diagnostics delta**: after
 each edit, ask the language server what is *newly* broken, and inject the
 answer as a chapter 8 reminder ("your last edit introduced: line 42, `foo`
 possibly undefined"). The agent hears about the type error it just created
-within seconds, without compiling and without being told to check, and in
-exactly the event-triggered, bottom-of-array form that steering needs. It
-closes the same feedback loop a human closes by seeing red squiggles, and
-the difference in agent quality between "finds out at test time" and
-"finds out immediately" is large. Go-to-definition and find-references can
-similarly replace expensive grep-and-read trips with precise single answers.
+within seconds, without compiling and without being told to check. The
+notice arrives at the bottom of the array as soon as the edit happens, in
+the form steering needs. The diagnostics delta closes the same feedback
+loop a human closes by seeing red squiggles, and the difference in agent
+quality between "finds out at test time" and "finds out immediately" is
+large. Go-to-definition and find-references can similarly replace expensive
+grep-and-read trips with precise single answers.
 
 **Git as an organ.** The terminal already lets the agent run git. The
 harness goes further, leaning on git *itself*: it snapshots state so chapter
-13's recoverability holds, shows the user diffs of what changed, gates
-auto-approval on recoverability, and fences parallel agents into worktrees
-(Appendix B).
+13's recoverability holds, shows the user diffs of what changed, allows
+auto-approval only when changes can be undone, and fences parallel agents
+into worktrees (Appendix B).
 
 Beyond these come the coding-specific deployments of everything else you
 have seen: read-tracking reflexes on edits (chapter 13's file tracker),
@@ -109,56 +111,57 @@ products on it:
 > a million shell transcripts, and every organ above is redundant plumbing
 > that will age badly as models improve.
 
-The argument's strong points are genuinely strong, and the first is that
-it's general. The terminal handles the long tail (awk one-liners, docker,
-obscure build systems) that no finite tool list covers. Every curated
-toolset eventually meets a task its designer didn't plan for, and the shell
-is always there as the fallback. Second, it matches the training: chapter 2
-says the model has seen vastly more `grep` usage than usage of your custom
-`search_files` schema. And the trend argument has history on its side:
-this series has already recorded harness machinery dissolving into model
-capability twice (ReAct into tool training, chapter 4; elaborate chains
-into long contexts, chapter 10). Betting that edit-snippet tools and
-diagnostic injection also dissolve is not crazy.
+This argument has real strengths, and the first is that it's general. The
+terminal handles the long tail (awk one-liners, docker, obscure build
+systems) that no finite tool list covers. Every curated toolset eventually
+meets a task its designer didn't plan for, and the shell is always there as
+the fallback. Second, it matches the training: chapter 2 says the model has
+seen vastly more `grep` usage than usage of your custom `search_files`
+schema. And the trend argument has history on its side: this series has
+already recorded harness machinery dissolving into model capability twice
+(ReAct into tool training, chapter 4; elaborate chains into long contexts,
+chapter 10). Betting that edit-snippet tools and diagnostic injection also
+dissolve is not crazy.
 
 Where that argument breaks down today is in the body, not in the model's
 intelligence:
 
 - **Permissioning** (chapter 13). A structured `edit_file(path, old, new)`
-  can be gated by path, tracked, and diffed. `bash -c "sed -i ..."` is an
-  opaque string; the reflex layer degrades to parsing shell, which is a
-  losing game. The terminal-only body has one giant hand that the spinal
-  cord cannot see into.
+  can be gated by path, tracked, and diffed. `bash -c "sed -i ..."` is a
+  string the harness cannot inspect; the reflex layer falls back to parsing
+  shell commands, which is a losing game. The terminal-only body has one
+  giant hand that the spinal cord cannot see into.
 - **The feedback loops are real wins.** Nothing in the terminal *pushes*
   diagnostics after an edit; the model must remember to check (probability
-  < 1, chapter 11's hooks lesson). Read-tracking, stale-edit refusal, and
-  injected diagnostics catch real mistakes deterministically, so dropping
-  them hurts quality today.
+  < 1, chapter 11's hooks lesson). Read-tracking, refusing stale edits, and
+  injected diagnostics catch real mistakes deterministically, so dropping them
+  hurts quality today.
 - **Weaker brains need more body.** On frontier models, terminal-only is
   serviceable. On cheap models it is not, and I test this often.
   [One Code](https://github.com/IsuruMaduranga/one-code) has a probe that
   runs a fixed set of tasks on cheap models (DeepSeek V4 Flash and GPT-5.6
-  Luna when I first wrote this). The sample project has planted traps: a failing test caused
-  by an off-by-one, a README that disagrees with the code, and a background
-  job ID that does not exist. In the traces, cheap models edit files they
-  never read, make up a cause when a search comes back empty, and let
-  subagents drift off the task. Frontier models do the same things
-  sometimes, only less often. That is why production harnesses steer the
-  model with tool errors and reminders when it happens, and why I built that
-  steering into One Code. Loud tool errors and reminders do steering work
-  the weak brain cannot do alone. Not every structure earns its place,
-  though. I expected dedicated search tools to help weak models in the same
-  way, and when I measured it they did not. Small models searched as well
-  through the shell, so One Code now searches through the shell on every
-  tier. Structure pays where it gives the harness a check or a feedback
-  loop. The rest you have to measure. Appendix A returns to this trade.
+  Luna when I first wrote this). The sample project has planted traps: a
+  failing test caused by an off-by-one bug, a README that disagrees with the
+  code, and a background job ID that does not exist. In the traces, cheap
+  models edit files they never read, make up a cause when a search comes
+  back empty, and let subagents drift off the task. Frontier models do the
+  same things sometimes, only less often. That is why production harnesses
+  steer the model with tool errors and reminders when it happens, and why I
+  built that steering into One Code. Loud tool errors and reminders do
+  steering work the weak brain cannot do alone. Not every structure earns
+  its place, though. I expected dedicated search tools to help weak models
+  in the same way, and when I measured it they did not. Small models
+  searched as well through the shell, so One Code now searches through the
+  shell on every tier. Structure pays where it gives the harness a check or
+  a feedback loop. The rest you have to measure. Appendix A returns to this
+  trade.
 
 So here is my honest scorecard. The terminal-only camp is right about where
-the value lives (in the model, which keeps improving) and clearly wrong
-about what the body still buys today: easy-to-check safety, reliable
-feedback, and a higher floor for cheaper models. Production harnesses agree
-in practice, since every major one I know ships the shell together with
-structured tools for reading and editing, and lets the model choose:
+the value lives (in the model, which keeps improving) and clearly wrong about what the body
+still buys today: easy-to-check safety, reliable feedback, and a higher
+floor for cheaper models. Production harnesses agree in practice, since
+every major one I know ships the shell together with structured tools for
+reading and editing, and lets the model choose:
 **structured tools for the common paths where structure gives you safety
 and feedback, the terminal for the long tail, and guardrails around both.**
 
