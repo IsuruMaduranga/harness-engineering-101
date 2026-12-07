@@ -36,9 +36,11 @@ almost surprisingly well suited to the loop from chapter 4:
   chapter 2's RL training used so much coding, which made models better at
   coding, which justified better coding harnesses. That self-reinforcing
   loop was specific to this one domain.)
-- **Mistakes are reversible.** Chapter 13's recoverability layer comes for
-  free: the entire world state is files in a version-controlled directory.
-  `git checkout` undoes an afternoon. Compare a robotics harness, where the
+- **Mistakes are reversible.** Chapter 13's recoverability layer comes
+  almost for free: nearly all of the world state is files in a
+  version-controlled directory. `git checkout` undoes an afternoon of work
+  on tracked files. What a command changes outside the repository has no
+  such undo. Compare a robotics harness, where the
   world has no undo, and notice how much of chapter 13 the filesystem
   gave us.
 
@@ -53,7 +55,7 @@ Here is what Claude Code-class harnesses actually add on top of the generic
 loop. Each one is a chapter of this series, specialized:
 
 **Edit tools shaped for how models fail.** The naive write tool (chapter
-3's `write_file`) makes the model retype whole files, which is slow and
+4's `write_file`) makes the model retype whole files, which is slow and
 expensive and invites transcription errors in the 900 lines it did *not*
 mean to change. Production harnesses use targeted edits: the model
 supplies an exact existing snippet and its replacement, and the *harness*
@@ -160,8 +162,8 @@ So here is my honest scorecard. The terminal-only camp is right about where
 the value lives (in the model, which keeps improving) and clearly wrong about what the body
 still buys today: easy-to-check safety, reliable feedback, and a higher
 floor for cheaper models. Production harnesses agree in practice, since
-every major one I know ships the shell together with structured tools for
-reading and editing, and lets the model choose:
+most of the ones I know ship the shell together with structured tools for
+reading and editing, and let the model choose:
 **structured tools for the common paths where structure gives you safety
 and feedback, the terminal for the long tail, and guardrails around both.**
 

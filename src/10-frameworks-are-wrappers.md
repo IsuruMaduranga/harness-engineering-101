@@ -26,7 +26,7 @@ looks mysterious.
 | Framework word | What it is underneath | Where you built it |
 |---|---|---|
 | Model / LLM wrapper | `call_llm()` with provider dialects | ch. 1 |
-| Prompt template | an f-string that builds a message | ch. 1 |
+| Prompt template | an f-string that builds a message | ch. 15 |
 | Memory | the messages array, kept and resent | ch. 1 |
 | Conversation store / thread | the array, saved to disk | ch. 1 |
 | Tool / function | schema + a dispatch table entry | ch. 3 |
@@ -65,7 +65,7 @@ Meanwhile, look at what the strongest production agents do. Claude Code is
 a custom harness over the raw API. So are most serious coding agents, and
 so is [One Code](https://github.com/IsuruMaduranga/one-code) (over a
 minimal general-purpose runtime, pi). The Claude Agent SDK that Anthropic
-ships is a *thin* layer: the loop, tool dispatch and context management,
+ships is that same harness offered as a library: the loop, the tools and context management,
 which is chapters 4 and 6 packaged as a product. And the field is moving
 toward models plus a thin harness, and away from deep abstraction stacks.
 

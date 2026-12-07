@@ -10,7 +10,7 @@ Fifteen chapters ago I claimed that an agent is a while loop around a chat
 completion, and that everything else is a patch with a reason. To close,
 let's walk through
 [`harness/harness.py`](https://github.com/IsuruMaduranga/harness-engineering-101/blob/main/src/harness/harness.py):
-317 lines, zero dependencies, every patch from the series, and runnable
+319 lines, zero dependencies, most of the series' patches, and runnable
 against a real model right now.
 
 ```bash
@@ -42,14 +42,14 @@ file's map:
 | `TASKS`, `start_background` | task registry | 9 | work outlives the tool call; completion returns as a reminder |
 | `PROTECTED`, `READ_STATE`, `gate` | reflex layer | 13 | rules refuse with probability 1; risky commands escalate to the human |
 | `truncate`, `execute_tool` | dispatch table | 3, 4, 6 | names map to functions; results are capped at the source; errors return as strings, never raise |
-| `run_loop` | the agent loop | 4 | call, execute, append, repeat until `end_turn`; capped rounds |
-| `run_subagent` | forked context | 7 | the loop, called as a function over a fresh array |
+| `run_loop` | the agent loop | 4 | call, execute, append, repeat until the model stops asking for tools; capped rounds |
+| `run_subagent` | a fresh context | 7 | the loop, called as a function over a fresh array |
 | `main` | sessions + memory | 1, 6 | resume is a file read; `/clear` is `messages = []`; memory is a file injected as a reminder |
 
 A few details in the file are worth a second look, because they are where
 several chapters intersect in one line:
 
-- **`todo_write` is four lines** (find it in `execute_tool`). It does not
+- **`todo_write` is three lines** (find it in `execute_tool`). It does not
   store anything; it just calls `remind()` with the new list. The model's
   plan becomes a reminder that rides into the next round: chapter 8's
   self-steering, implemented entirely with chapter 8's own queue. It is a
@@ -109,7 +109,11 @@ in the order they usually hurt: retries and rate limits (Appendix D), token
 counting and compaction (ch. 6), a real permission model with modes and
 remembered grants (ch. 13, Appendix C), streaming for the human's sake
 (Appendix D), model routing for cost (Appendix A), and tests that pin
-the array (ch. 12). None of these will change the skeleton. I have built
+the array (ch. 12). The toy's reflexes are sketches too. Its
+read-before-write rule guards `edit_file` only, so `write_file` can replace
+a file the model never read. Parent and child also share one record of
+what was read, so a child's read lets the parent edit. Tightening both
+takes a few lines. None of these will change the skeleton. I have built
 this same shape three times at production scale: MI Copilot, the Ballerina
 copilot (WSO2 BI Copilot), and
 [One Code](https://github.com/IsuruMaduranga/one-code). One Code is a

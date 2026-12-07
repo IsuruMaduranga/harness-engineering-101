@@ -136,7 +136,7 @@ fine pattern is a cheap push (paste an obviously relevant page) plus pull
 tools for everything else. A coding agent already works this way: the
 memory file is push and grep is pull.
 
-The last connection is one chapter 7 promised: when the pulling gets long,
+The last connection goes back to chapter 7: when the pulling gets long,
 do it in a subagent. Searching a large document set produces a lot of
 intermediate text and a short final answer, so fork a subagent, let the
 child spend its own context searching and reading, and keep the cited

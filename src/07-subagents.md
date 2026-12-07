@@ -89,7 +89,7 @@ Good delegation targets:
 
 - **Search and exploration.** "Find where X happens" means huge
   intermediate reads for a one-line answer. This is the classic case, and
-  it is why Claude Code ships a read-only Explore agent.
+  it is why Claude Code ships an Explore agent with no file-editing tools.
 - **Verification.** "Run the test suite and summarize failures" produces
   thousands of lines of output, and the part worth keeping is one table.
 - **Research.** "Read these three docs pages and tell me the migration

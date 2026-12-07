@@ -42,7 +42,10 @@ def call_llm(messages, tools, system):
     # and mirror the response: stop_reason, content, usage
 ```
 
-Log the request body itself, plus the response with its `usage` block. A
+Log the request body itself, plus the response with its `usage` block.
+The toy keeps this short: it saves a readable copy of each request and
+prints the usage line. When you chase a cache miss, save the exact bytes
+you sent and the reply beside them. A
 summary or your own log lines saying "injected memory" are not enough.
 Everything else in this chapter depends on this file existing. Two design
 notes from production:

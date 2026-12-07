@@ -23,12 +23,15 @@ difference between a demo and a service.
 | Timeout / connection drop | no response | retry, but safely (see below) |
 | Context too long | 400 with explicit message | do not retry: compact (ch. 6) or fail up |
 | Invalid request | other 400s | do not retry: it's your bug; capture it (ch. 12) |
-| Auth / billing | 401/403 | stop, tell the human |
+| Auth / billing | 401/403, or a 429 whose message says the account is out of credit | stop, tell the human |
 
 The first discipline is the split between temporary and permanent
 failures. Retrying a 529 is correct; retrying a 400 is a loop that burns
 budget and buries the real error. Your wrapper should distinguish them on
-day one.
+day one. Read the error message as well as the status. A 429 usually means
+"slow down", but a provider once sent me one for an account with no
+balance, and waiting does not fix that. The toy's wrapper retries every
+429, and its cap on attempts keeps that mistake cheap.
 
 The standard mechanics are the same as for any API client: use exponential
 backoff with jitter (1s, 2s, 4s..., randomized so parallel subagents don't
@@ -100,10 +103,14 @@ to the first attempt, because the server holds nothing. There is no
 "did my first attempt half-apply?" problem at the API layer. The trouble
 shows up in your own loop instead: don't execute a tool twice just because a
 retry returned a duplicate-looking reply. Retry at the `call_llm` layer,
-below the loop, never by re-running a whole round.
+below the loop, never by re-running a whole round. A retry can still come
+back with a different reply, because sampling varies, and a tool the
+provider ran on its side during the first attempt (chapter 3) can run and
+be billed again.
 
-**Rate limits are measured in tokens, not requests.** Providers meter
-tokens per minute (input and output separately), so an agent with a fat
+**Rate limits are measured in tokens as well as requests.** Providers meter
+tokens per minute (input and output separately) next to requests per
+minute, so an agent with a fat
 array exhausts limits at a *request rate that looks tiny*. Counting tokens
 instead of requests connects Appendix D to chapter 6: context bloat shows
 up as 429s. It also means parallel fan-out (chapter 7) multiplies the
@@ -208,9 +215,9 @@ the policies stay yours either way.
 ## What to remember
 
 Split temporary failures from permanent ones and only retry the temporary.
-Statelessness makes API-level retries free of side effects; keep them below
-the loop so tools never re-run. Rate limits are measured in tokens, so
-context size and fan-out, not request count, are what exhaust them.
+Statelessness means an API-level retry leaves nothing half-applied; keep
+them below the loop so tools never re-run. Rate limits count tokens as well
+as requests, so context size and fan-out usually exhaust them first.
 Partial streamed output is not output. And capture failures like you
 capture requests, because "the model is being weird" is sometimes a
 half-dead socket.

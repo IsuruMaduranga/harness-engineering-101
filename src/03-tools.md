@@ -153,7 +153,7 @@ trained to react to failure; chapter 4 builds the loop that lets them.
 Swallowing a tool error, or crashing on it, throws away the model's best
 recovery signal.
 
-v2 handles one tool call per turn, then returns to the input prompt. Try
+v2 handles one round of tool calls per turn, then returns to the input prompt. Try
 it: ask "what files are in this directory?" and watch the model call
 `run_command` with `ls`. Then ask something that needs two steps, like
 "read the largest file here," and watch it fail. The model needs the result

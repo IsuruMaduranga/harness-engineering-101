@@ -153,9 +153,9 @@ flowchart TD
         B --- C["conversation history<br/>(grows every round)"]
         C --- D["newest messages<br/>(this round's additions)"]
     end
-    A -.breakpoint 1.-> X1[cached once, hit forever]
-    B -.breakpoint 2.-> X2[cached once, hit forever]
-    C -.breakpoint 3, moved each round.-> X3[re-cached incrementally]
+    A -.breakpoint 1.-> X1[cached once, hit until it expires]
+    B -.breakpoint 2.-> X2[cached once, hit until it expires]
+    D -.breakpoint 3, moved each round.-> X3[re-cached incrementally]
 ```
 
 The part worth remembering is that the third breakpoint moves. Each round

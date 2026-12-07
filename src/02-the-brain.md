@@ -189,9 +189,11 @@ Everything above compresses into rules you will use in every later chapter:
 
 1. **The model is a pure function.** Given the same array in, you get the
    same probability distribution out. All state lives on your side.
-2. **Trust retrieval over recall.** Model weights hallucinate, while tool
-   results do not. Feed the brain the facts instead of asking it to
-   remember.
+2. **Trust retrieval over recall.** Model weights hallucinate, while a
+   file read or a query result does not. Feed the brain the facts instead
+   of asking it to remember. A tool result is only as good as its source,
+   though: a web page or another model's report can be wrong, and chapters
+   7 and 13 come back to that.
 3. **Roles work because of training, not enforcement.** The system prompt is
    strong guidance, not an access-control system. Chapter 13 treats it
    accordingly.

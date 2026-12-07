@@ -74,13 +74,12 @@ user causing an API call.
 
 The pieces we already built made this cheap. The registry is a
 dict; the notification channel is the reminder queue; the "wake the brain"
-move is just `messages.append(...)` plus `call_llm(...)`, which is all a
-turn ever was.
+move is just `messages.append(...)` plus the loop from chapter 4, which is
+all a turn ever was.
 
 One steering detail from production looks trivial but isn't. The harness
 should *block* the model from foreground `sleep`. [One
-Code](https://github.com/IsuruMaduranga/one-code) does this, the way Claude
-Code does, with a guard that rejects `sleep`-style waiting and tells the model to use
+Code](https://github.com/IsuruMaduranga/one-code) does this with a guard that rejects `sleep`-style waiting and tells the model to use
 background tasks and notifications instead. Models poll because polling is
 what their training data does, so the harness has to make the good pattern
 the easy one. How you design a tool shapes how the model behaves.

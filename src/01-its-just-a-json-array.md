@@ -84,6 +84,11 @@ does not remember writing the earlier messages. It sees a transcript where
 half the lines are labeled `assistant` and concludes "apparently I said
 that."
 
+Some APIs now offer to keep the array for you between calls, and the
+section on dialects below shows one. That changes where the array is
+stored. The model still remembers nothing, and every reply is still
+computed over the whole list.
+
 ```mermaid
 sequenceDiagram
     participant H as Harness (your program)
@@ -218,7 +223,9 @@ is the architecture, and the dialect is a serialization detail.
 [One Code](https://github.com/IsuruMaduranga/one-code), my provider-neutral,
 Claude Code-compatible coding agent, can treat the provider as a swappable
 part because
-everything above the wire format is identical.
+the loop above the wire format is the same. What does differ is what each
+provider can do for you, such as how it caches and whether it will hold
+the array. Chapter 5 shows where that reaches into the harness.
 
 ## The toy harness, v1
 
@@ -278,10 +285,11 @@ ten-minute change, and the point is to notice how little changes.
 
 > **Sidebar: what about streaming?** When a chat UI shows the reply
 > appearing word by word, that is the same POST with `"stream": true`. The
-> server sends the reply in chunks as it generates them. Streaming only
-> changes the presentation. The array and the statelessness are unchanged;
-> the reply just arrives in pieces. This series ignores streaming from here
-> on and loses nothing. When you need streaming for real, Appendix D covers
+> server sends the reply in chunks as it generates them. Streaming changes
+> how the reply arrives, not what you send. The array and the statelessness
+> are unchanged; the reply arrives in pieces. The toy ignores streaming
+> from here on and loses little. A production harness also reads the stream
+> to watch a reply while the model is still writing it. When you need streaming for real, Appendix D covers
 > the mechanics: the wire format, assembling the pieces, connections dying
 > mid-reply, and why long requests end up requiring it.
 

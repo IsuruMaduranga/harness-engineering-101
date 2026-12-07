@@ -22,8 +22,8 @@ assume it will happen.
 Both sources lead to the same conclusion. The brain cannot be the safety
 system, because the brain is the thing that gets it wrong, so safety has to
 live in the body. This chapter is about the body's spinal cord: the layers
-between "the model asked" and "the machine did," ordered from the most
-reliable to the least.
+between "the model asked" and "the machine did." The checks run from the
+most reliable to the least, and containment sits under all of them.
 
 Before the layers, I want to repeat the most important safety decision,
 which was made back in chapter 3:
@@ -39,8 +39,9 @@ can be attacked or misused by accident, and each tool you withhold prevents
 a whole class of incidents with probability 1.
 
 This is why production harnesses define *narrow* tools when they can:
-chapter 7's read-only Explore agent cannot write files because no write
-tool is in its list, so no rule has to forbid it. A subagent that
+an explorer whose list has no edit or write tool cannot call one, so no
+rule has to forbid it. If it keeps a shell, the shell still needs the
+gate. A subagent that
 summarizes web pages needs fetch and nothing else. Scope tools to the job.
 The same rule applies in chapter 11. An MCP server someone plugs in is a
 set of hands you did not design, so treat installing one as granting
@@ -176,6 +177,8 @@ flowchart TD
     L2 -- ask --> U[human approves / denies / remembers]
     L2 -- auto --> L3{cheap-model classifier, verified}
     L3 -- doubt --> U
+    U -- approves --> S
+    U -- denies --> E
     L3 -- clear --> S[execute inside the sandbox, on recoverable state]
 ```
 

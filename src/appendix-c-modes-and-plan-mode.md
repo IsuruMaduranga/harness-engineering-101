@@ -24,7 +24,7 @@ coding agent:
 |---|---|---|---|---|
 | default / ask | auto | prompt | prompt | trust nothing yet |
 | accept-edits | auto | auto | prompt | trust its editing, not its shell |
-| auto / full | auto | auto | classifier + reflexes (ch. 13) | flow state |
+| auto | auto | auto | classifier + reflexes (ch. 13) | flow state |
 | plan | auto | refused | read-only commands only | think, don't touch |
 
 The implementation is where you would put it: the gate from chapter 13
@@ -75,8 +75,8 @@ Plan mode is useful for four reasons:
 - **Exploration is free when writing is impossible.** In plan mode the
   gate refuses writes *by design*, so the agent can be given full
   autonomy to read: no fatigue at all during the phase that generates
-  most tool calls on a hard task. The read-only Explore subagent
-  (chapter 7) was this same trick at the agent level; plan mode applies
+  most tool calls on a hard task. The Explore subagent, which has no
+  file-editing tools (chapter 7), was this same trick at the agent level; plan mode applies
   it to a session phase.
 - **The plan is a steering document.** Once approved, the plan text
   enters the array and works like the todo list (chapter 8): a standing
