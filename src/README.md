@@ -47,7 +47,7 @@ the failures in this book happened to me in one of those three projects.
 So every chapter has the same shape: the failure, the minimal patch, and what
 the patch costs you. A toy harness in plain Python (raw HTTP, no SDK) grows
 alongside the text. By the epilogue you'll have a working mini coding agent in
-about 300 lines, and you'll know that there's no magic anywhere in the stack.
+about 330 lines, and you'll know that there's no magic anywhere in the stack.
 The full source is on
 [GitHub](https://github.com/IsuruMaduranga/harness-engineering-101).
 

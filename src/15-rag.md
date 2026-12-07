@@ -173,7 +173,7 @@ where anything fits.
   you look at it this way.
 
 The epilogue puts all the pieces together by walking through the complete
-toy harness: fifteen chapters in about 300 lines of Python that you can
+toy harness: fifteen chapters in about 330 lines of Python that you can
 run, break, and rebuild.
 
 *[Next: Epilogue: Build Your Own](16-epilogue-build-your-own.md)*

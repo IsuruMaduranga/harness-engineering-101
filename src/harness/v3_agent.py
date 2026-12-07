@@ -14,6 +14,7 @@ SYSTEM = ("You are a capable engineering agent working on the local machine. "
           "Use your tools to complete the user's task, then summarize what "
           "you did.")
 MAX_ROUNDS = 50                                      # NEW: runaway-loop cap
+CUT_OFF = "ERROR: reply hit max_tokens, so this call did not run. Make it shorter."
 
 TOOLS = [
     {"name": "read_file",
@@ -53,9 +54,10 @@ def execute_tool(name, args):
         if name == "read_file":
             return open(args["path"]).read()
         if name == "write_file":
+            content = args["content"]                # before "w" empties the file
             with open(args["path"], "w") as f:
-                f.write(args["content"])
-            return f"wrote {len(args['content'])} bytes to {args['path']}"
+                f.write(content)
+            return f"wrote {len(content)} bytes to {args['path']}"
         if name == "run_command":
             out = subprocess.run(args["command"], shell=True,
                                  capture_output=True, text=True, timeout=120)
@@ -75,8 +77,9 @@ def run_turn(messages):
             if block["type"] == "text" and block["text"].strip():
                 print(f"\nassistant> {block['text']}")
 
-        if reply["stop_reason"] != "tool_use":       # done: hand back to user
-            return
+        cut = reply["stop_reason"] == "max_tokens"   # cut off, maybe mid-call
+        if reply["stop_reason"] != "tool_use" and not cut:
+            return                                   # done: hand back to user
 
         results = []                                 # run EVERY requested tool
         for block in reply["content"]:
@@ -85,8 +88,11 @@ def run_turn(messages):
                 results.append({
                     "type": "tool_result",
                     "tool_use_id": block["id"],
-                    "content": execute_tool(block["name"], block["input"]),
+                    "content": (CUT_OFF if cut else
+                                execute_tool(block["name"], block["input"])),
                 })
+        if not results:                              # cut off in plain text
+            return
         messages.append({"role": "user", "content": results})
     print("\n[harness] hit MAX_ROUNDS, stopping this turn")
 

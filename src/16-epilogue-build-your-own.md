@@ -10,7 +10,7 @@ Fifteen chapters ago I claimed that an agent is a while loop around a chat
 completion, and that everything else is a patch with a reason. To close,
 let's walk through
 [`harness/harness.py`](https://github.com/IsuruMaduranga/harness-engineering-101/blob/main/src/harness/harness.py):
-319 lines, zero dependencies, most of the series' patches, and runnable
+329 lines, zero dependencies, most of the series' patches, and runnable
 against a real model right now.
 
 ```bash
@@ -42,9 +42,9 @@ file's map:
 | `TASKS`, `start_background` | task registry | 9 | work outlives the tool call; completion returns as a reminder |
 | `PROTECTED`, `READ_STATE`, `gate` | reflex layer | 13 | rules refuse with probability 1; risky commands escalate to the human |
 | `truncate`, `execute_tool` | dispatch table | 3, 4, 6 | names map to functions; file and command results are capped at the source; errors inside a tool return as strings |
-| `run_loop` | the agent loop | 4 | call, execute, append, repeat until the model stops asking for tools; capped rounds |
+| `run_loop` | the agent loop | 4 | call, execute, append, repeat until the model stops asking for tools; capped rounds; a call cut off at `max_tokens` gets an error instead of a run |
 | `run_subagent` | a fresh context | 7 | the loop, called as a function over a fresh array |
-| `main` | sessions + memory | 1, 6 | resume is a file read; `/clear` is `messages = []`; memory is a file injected as a reminder |
+| `main` | sessions + memory | 1, 6 | resume is a file read; `/clear` is `messages = []` and a deleted session file; memory is a file injected as a reminder |
 
 A few details in the file are worth a second look, because they are where
 several chapters intersect in one line:

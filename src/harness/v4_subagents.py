@@ -11,6 +11,7 @@ import urllib.request
 API_KEY = os.environ["ANTHROPIC_API_KEY"]
 MODEL = "claude-sonnet-5-5"
 MAX_ROUNDS = 50
+CUT_OFF = "ERROR: reply hit max_tokens, so this call did not run. Make it shorter."
 
 MAIN_SYSTEM = ("You are a capable engineering agent working on the local "
                "machine. Use your tools to complete the user's task. "
@@ -77,9 +78,10 @@ def execute_tool(name, args, allowed):
         if name == "read_file":
             return open(args["path"]).read()
         if name == "write_file":
+            content = args["content"]                # before "w" empties the file
             with open(args["path"], "w") as f:
-                f.write(args["content"])
-            return f"wrote {len(args['content'])} bytes to {args['path']}"
+                f.write(content)
+            return f"wrote {len(content)} bytes to {args['path']}"
         if name == "run_command":
             out = subprocess.run(args["command"], shell=True,
                                  capture_output=True, text=True, timeout=120)
@@ -105,7 +107,8 @@ def run_loop(messages, tools, system, quiet=False):
                 if not quiet:
                     print(f"\nassistant> {block['text']}")
 
-        if reply["stop_reason"] != "tool_use":
+        cut = reply["stop_reason"] == "max_tokens"         # ch 4: maybe mid-call
+        if reply["stop_reason"] != "tool_use" and not cut:
             return final_text
 
         results = []
@@ -116,9 +119,11 @@ def run_loop(messages, tools, system, quiet=False):
                 results.append({
                     "type": "tool_result",
                     "tool_use_id": block["id"],
-                    "content": execute_tool(block["name"], block["input"],
-                                            allowed),
+                    "content": CUT_OFF if cut else execute_tool(
+                        block["name"], block["input"], allowed),
                 })
+        if not results:                                    # cut off in plain text
+            return final_text
         messages.append({"role": "user", "content": results})
     if not quiet:                                          # ch 4: say so
         print("\n[harness] hit MAX_ROUNDS, stopping this turn")

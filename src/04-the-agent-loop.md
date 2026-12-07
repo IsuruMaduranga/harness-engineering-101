@@ -59,11 +59,15 @@ generating. The loop decides what to do next based on this field:
 |---|---|---|
 | `tool_use` | "I want tools run" | execute, append results, continue |
 | `end_turn` | "I'm done" | exit loop, show the user the text |
-| `max_tokens` | reply hit the length cap | reply was cut off; handle it (retry with a higher limit, or continue) |
+| `max_tokens` | reply hit the length cap | reply was cut off; never run a cut-off tool call (answer it with an error, retry with a higher limit, or continue) |
 | `refusal` / safety | model declined | exit, tell the user, drop any partial reply |
 
 The toy's loop treats every stop reason except `tool_use` as the end of
-the turn, so at the core there are two states: `tool_use` means the turn is still in
+the turn, with one exception. When a reply hits `max_tokens` partway
+through a tool call, the loop runs none of that reply's calls, answers
+each one with the error string `CUT_OFF`, and calls the model again,
+because every `tool_use` needs its `tool_result` in the next request.
+So at the core there are two states: `tool_use` means the turn is still in
 progress; `end_turn` means the brain considers the task done. A "turn" in
 an agent is one user request plus however many model+tool rounds the loop
 runs before `end_turn`, not one API call. A single "fix the tests" turn
@@ -168,8 +172,9 @@ def run_turn(messages):
             if block["type"] == "text" and block["text"].strip():
                 print(f"\nassistant> {block['text']}")
 
-        if reply["stop_reason"] != "tool_use":       # done: hand back to user
-            return
+        cut = reply["stop_reason"] == "max_tokens"   # cut off, maybe mid-call
+        if reply["stop_reason"] != "tool_use" and not cut:
+            return                                   # done: hand back to user
 
         results = []                                 # run EVERY requested tool
         for block in reply["content"]:
@@ -178,14 +183,17 @@ def run_turn(messages):
                 results.append({
                     "type": "tool_result",
                     "tool_use_id": block["id"],
-                    "content": execute_tool(block["name"], block["input"]),
+                    "content": (CUT_OFF if cut else
+                                execute_tool(block["name"], block["input"])),
                 })
+        if not results:                              # cut off in plain text
+            return
         messages.append({"role": "user", "content": results})
     print("\n[harness] hit MAX_ROUNDS, stopping this turn")
 ```
 
 v3 also adds one new tool, `write_file`, so the agent can change the world
-as well as observe it. With three tools and one loop in about 90 lines
+as well as observe it. With three tools and one loop in about 110 lines
 total, this program can do real work: try `"clone this repo, find out
 why the tests fail, and fix it"` on something small. Watching your own 90
 lines do that is the moment this field stops being mysterious.

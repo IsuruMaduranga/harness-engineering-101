@@ -33,6 +33,7 @@ MODEL = "claude-sonnet-5-5"
 MAX_ROUNDS = 50
 MAX_RESULT_CHARS = 30_000          # ch 6: truncate tool results at the source
 MEMORY_FILE = "AGENT.md"           # ch 6: project memory, injected at start
+CUT_OFF = "ERROR: reply hit max_tokens, so this call did not run. Make it shorter."
 
 SYSTEM = (
     "You are a capable engineering agent working on the user's machine.\n"
@@ -217,12 +218,15 @@ def gate(name, args):
                         "Re-read it first.")
     if name == "run_command":
         cmd = args.get("command", "")
-        if cmd.strip().startswith("sleep"):
+        if cmd.strip().startswith("sleep") and args.get("background") != "true":
             return ("BLOCKED: don't wait in the foreground. Use "
                     "background='true' and you'll be notified.")
         risky = ("rm ", "sudo", "--force", "push", "curl", "wget", "> /")
         if any(r in cmd for r in risky):                    # ask the human
-            ans = input(f"\n  [approve?] run_command: {cmd}\n  (y/N) > ")
+            try:
+                ans = input(f"\n  [approve?] run_command: {cmd}\n  (y/N) > ")
+            except EOFError:                                # input ended: a no
+                ans = ""
             if ans.strip().lower() != "y":
                 return "DENIED by user. Ask them how to proceed, or adapt."
     return None
@@ -249,10 +253,11 @@ def execute_tool(name, args, allowed):
             READ_STATE[args["path"]] = time.time()          # ch 13 tracker
             return truncate("".join(picked)) or "(empty file)"
         if name == "write_file":
+            content = args["content"]                       # before "w" empties it
             with open(args["path"], "w") as f:
-                f.write(args["content"])
+                f.write(content)
             READ_STATE[args["path"]] = time.time()
-            return f"wrote {len(args['content'])} bytes to {args['path']}"
+            return f"wrote {len(content)} bytes to {args['path']}"
         if name == "edit_file":
             text = open(args["path"]).read()
             n = text.count(args["old_text"])
@@ -300,7 +305,8 @@ def run_loop(messages, tools, system, quiet=False):
                 if not quiet:
                     print(f"\nassistant> {b['text']}")
 
-        if reply["stop_reason"] != "tool_use":
+        cut = reply["stop_reason"] == "max_tokens"           # ch 4: maybe mid-call
+        if reply["stop_reason"] != "tool_use" and not cut:
             return final_text
 
         results = []
@@ -310,8 +316,10 @@ def run_loop(messages, tools, system, quiet=False):
                       f"({json.dumps(b['input'])[:110]})")
                 results.append({"type": "tool_result",
                                 "tool_use_id": b["id"],
-                                "content": execute_tool(
+                                "content": CUT_OFF if cut else execute_tool(
                                     b["name"], b["input"], allowed)})
+        if not results:                                     # cut off in plain text
+            return final_text
         messages.append({"role": "user",
                          "content": drain_reminders_into(results)})  # ch 8
     if not quiet:                                           # ch 4: say so
@@ -355,6 +363,8 @@ def main():
             messages = []                                   # ch 1, literally
             REMINDERS.clear()
             load_memory()                                   # a new conversation
+            if os.path.exists(session_file):                # nothing old to resume
+                os.remove(session_file)
             continue
         content = drain_reminders_into([])                  # pending notices
         content.append({"type": "text", "text": user_text})
