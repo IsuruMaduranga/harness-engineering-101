@@ -53,8 +53,8 @@ AGENT_TOOL = {                                       # NEW: delegation
 }
 
 MAIN_TOOLS = BASE_TOOLS + [AGENT_TOOL]
-SUB_TOOLS = [t for t in BASE_TOOLS                   # read and run only:
-             if t["name"] != "write_file"]           # no writes, no grandchildren
+SUB_TOOLS = [t for t in BASE_TOOLS                   # no write tool, no grandchildren
+             if t["name"] != "write_file"]           # (the shell can still write: ch 13)
 
 
 def call_llm(messages, tools, system):

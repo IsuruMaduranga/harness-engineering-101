@@ -164,8 +164,8 @@ covers everything you have sent so far. There is one trap. From a
 breakpoint, the provider looks back only about 20 blocks for an earlier
 cache entry. If a single round adds more than that (a message of two dozen
 separate blocks did it in my tests), keep the previous round's breakpoint as
-well as the new one. The toy places only one breakpoint, at the end of the
-system prompt. Moving a second one onto the newest message is the epilogue's
+well as the new one. The full toy harness (`harness.py`) places only one
+breakpoint, at the end of the system prompt, and versions 1 to 4 place none. Moving a second one onto the newest message is the epilogue's
 first exercise. Explicit control costs a little code, and Anthropic charges
 a 25% write surcharge on newly cached tokens. In return, you know exactly
 what is cached and can design the array around it.

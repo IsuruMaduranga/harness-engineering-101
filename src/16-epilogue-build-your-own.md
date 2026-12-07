@@ -83,7 +83,10 @@ for an evening:
    and watch the vital sign flatline.
 2. **Compaction** (ch. 6). When the array's token estimate crosses a
    threshold, call the model separately for a structured summary, rebuild
-   `messages` as [summary + last 10 messages], and keep going. Then give
+   `messages` as [summary + the last few rounds], and keep going. Start
+   the kept part at a user message that is not a tool result, so no
+   `tool_result` loses its `tool_use`, and put the summary at the front
+   of that message. Then give
    the summarization prompt a bad structure and watch what the agent
    forgets. What it loses is the lesson.
 3. **Replay** (ch. 12). Write the thirty-line `replay.py`: load a captured

@@ -30,12 +30,13 @@ This chapter shows how to do it, so you can skip that week.
 
 The most basic tool is surprisingly small. You intercept every request your
 harness sends and write the whole thing to disk. In the toy harness it is
-three lines in `call_llm`:
+four lines in `call_llm`:
 
 ```python
 def call_llm(messages, tools, system):
     body = {...}
     if os.environ.get("HARNESS_DEBUG"):
+        os.makedirs("debug", exist_ok=True)
         with open(f"debug/req_{time.time_ns()}.json", "w") as f:
             json.dump(body, f, indent=2)             # the WHOLE request
     ...

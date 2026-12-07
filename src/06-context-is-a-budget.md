@@ -85,12 +85,12 @@ detail about what it was just doing, and work continues.
 
 ```mermaid
 flowchart LR
-    subgraph before [array at 80% full]
-        S1[system] --- O["old rounds<br/>(120k tokens)"] --- R["recent rounds<br/>(20k tokens)"]
+    subgraph before [array at 80% of 200k]
+        S1["system + tools<br/>(20k tokens)"] --- O["old rounds<br/>(120k tokens)"] --- R["recent rounds<br/>(20k tokens)"]
     end
     before -->|summarize old rounds| after
     subgraph after [fresh array]
-        S2[system] --- SUM["summary<br/>(2k tokens)"] --- R2["recent rounds<br/>(20k, verbatim)"]
+        S2["system + tools<br/>(20k tokens)"] --- SUM["summary<br/>(2k tokens)"] --- R2["recent rounds<br/>(20k, verbatim)"]
     end
 ```
 
