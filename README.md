@@ -2,7 +2,7 @@
 
 *The LLM is the brain. The harness is the body.*
 
-*Version 1.2, December 2026.*
+*Version 1.3, December 2026.*
 
 > AI usage disclosure: I drafted every chapter myself, from what I learned
 > building
