@@ -66,22 +66,25 @@ def main():
         reply = call_llm(messages)
         messages.append({"role": "assistant", "content": reply["content"]})
 
+        results = []
         for block in reply["content"]:
             if block["type"] == "text":
                 print(f"\nassistant> {block['text']}")
-            elif block["type"] == "tool_use":        # NEW: honor ONE request
+            elif block["type"] == "tool_use":        # NEW: honor the request
                 print(f"\n[tool] {block['name']}({json.dumps(block['input'])})")
-                result = execute_tool(block["name"], block["input"])
-                messages.append({"role": "user", "content": [
-                    {"type": "tool_result", "tool_use_id": block["id"],
-                     "content": result}]})
-                reply2 = call_llm(messages)          # let the model react once
-                messages.append({"role": "assistant",
-                                 "content": reply2["content"]})
-                for b2 in reply2["content"]:
-                    if b2["type"] == "text":
-                        print(f"\nassistant> {b2['text']}")
-                # If reply2 asks for ANOTHER tool, v2 drops it. Chapter 4.
+                results.append({"type": "tool_result", "tool_use_id": block["id"],
+                                "content": execute_tool(block["name"],
+                                                        block["input"])})
+        if results:                                  # every result, ONE message
+            messages.append({"role": "user", "content": results})
+            reply2 = call_llm(messages)              # let the model react once
+            text = [b for b in reply2["content"] if b["type"] == "text"]
+            for b2 in text:
+                print(f"\nassistant> {b2['text']}")
+            # If reply2 asks for ANOTHER tool, v2 drops the request and keeps
+            # only the text, so the array stays valid. Chapter 4 adds the loop.
+            messages.append({"role": "assistant", "content": text or [
+                {"type": "text", "text": "(I wanted another tool call.)"}]})
 
 
 if __name__ == "__main__":

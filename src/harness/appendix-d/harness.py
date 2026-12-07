@@ -81,7 +81,7 @@ BASE_TOOLS = [
      "input_schema": schema(task_id="")},
     {"name": "todo_write",
      "description": "Replace your task list. One item per line, prefix "
-                    "'x ' for done. The list is re-shown to you each turn.",
+                    "'x ' for done. The list is shown back to you after each update.",
      "input_schema": schema(todos="")},
     {"name": "ask_user",
      "description": "Ask the user a clarifying question and wait for the "
@@ -200,7 +200,7 @@ def start_background(command):
 
 # -------------------------------------------------- ch 13: reflex layer
 PROTECTED = (".env", ".ssh", "id_rsa", ".aws/credentials")
-READ_STATE = {}                    # path -> mtime when the model last read it
+READ_STATE = {}                    # path -> time the model last read it
 
 def gate(name, args):
     """Deterministic checks + human approval. Returns error string or None."""
@@ -245,7 +245,7 @@ def execute_tool(name, args, allowed):
         if name == "read_file":
             lines = open(args["path"]).read().splitlines(keepends=True)
             off, lim = int(args.get("offset", 1)), int(args.get("limit", 0))
-            picked = lines[off - 1: off - 1 + lim] if lim else lines
+            picked = lines[off - 1: off - 1 + lim] if lim else lines[off - 1:]
             READ_STATE[args["path"]] = time.time()          # ch 13 tracker
             return truncate("".join(picked)) or "(empty file)"
         if name == "write_file":
@@ -314,6 +314,8 @@ def run_loop(messages, tools, system, quiet=False):
                                     b["name"], b["input"], allowed)})
         messages.append({"role": "user",
                          "content": drain_reminders_into(results)})  # ch 8
+    if not quiet:                                           # ch 4: say so
+        print("\n[harness] hit MAX_ROUNDS, stopping this turn")
     return final_text + "\n[harness] hit MAX_ROUNDS"
 
 # ------------------------------------------------------ ch 7: subagents

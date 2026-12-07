@@ -120,7 +120,9 @@ def run_loop(messages, tools, system, quiet=False):
                                             allowed),
                 })
         messages.append({"role": "user", "content": results})
-    return final_text
+    if not quiet:                                          # ch 4: say so
+        print("\n[harness] hit MAX_ROUNDS, stopping this turn")
+    return final_text + "\n[harness] hit MAX_ROUNDS"
 
 
 def run_subagent(task):
