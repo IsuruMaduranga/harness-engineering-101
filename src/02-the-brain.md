@@ -52,8 +52,9 @@ Here are the three terms that matter most:
   (That's the proof that the picking happens outside the model. Temperature
   is a setting you send with each request, so the same model can pick
   differently.)
-- **Context window**: the maximum number of tokens the model can take as
-  input. This is the hard size limit on your array from chapter 1.
+- **Context window**: the maximum number of tokens the model can handle in
+  one call, counting both your input and the reply it writes. This is the
+  hard size limit on your array from chapter 1.
 
 The model has no memory, goals or state between calls. It is a pure
 function from "sequence so far" to "what probably comes next." Everything
@@ -129,10 +130,11 @@ outcomes: the test passed, the answer was right. That training is where
 series:
 
 - **Tool use.** Models emit tool calls as clean JSON that matches a schema
-  because they were trained on a huge number of examples. By default the API
-  does not enforce your schema with a parser. The model *learned* the
+  because they were trained on a huge number of examples. By default most APIs
+  do not enforce your schema with a parser. The model *learned* the
   format. (Providers also offer a strict mode that does hold the output to
-  your schema.) This is why chapter 3 will look surprisingly easy.
+  your schema, and OpenAI's Responses API turns it on when your schema
+  allows.) This is why chapter 3 will look surprisingly easy.
 - **Thinking.** Modern models can emit reasoning before their answer,
   wrapped in special blocks (Anthropic calls it extended thinking; you may
   see `<thinking>` tags in older setups). There is no separate reasoning

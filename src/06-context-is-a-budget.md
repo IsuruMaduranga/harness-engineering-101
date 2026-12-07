@@ -53,7 +53,7 @@ most harnesses, before any clever mechanism:
   `limit` parameters and mention them in the description. A model that can
   read 100 lines usually will.
 - **Don't inject what the model can fetch.** The old instinct (from the
-  GPT-3.5 era, when there were no tools) was to push everything the model
+  early GPT-3.5 era, before function calling) was to push everything the model
   *might* need into the prompt up front. With tools, the model can pull what
   it *does* need, when it needs it. Prefer pull over push. That rule is also
   most of chapter 15, where we look at RAG (Retrieval-Augmented Generation,
@@ -77,8 +77,8 @@ approaching a threshold (say 80% of the window). It asks a model, often the
 same one, in a side request: "Summarize this conversation so far: what was
 the task, what was done, what was learned, what remains." (Build that side
 request by appending the instruction to the session's last request, so it
-reads the cache. A request rebuilt from scratch pays full price for the
-whole conversation one last time.) Then the harness builds a fresh array:
+reads the cache. A request rebuilt from scratch loses the cache from the
+first place it differs.) Then the harness builds a fresh array:
 the system prompt, the summary as the opening message, and the last few
 messages kept word for word. Those recent messages give the model exact
 detail about what it was just doing, and work continues.
@@ -109,10 +109,11 @@ structure. "Summarize the above" is not enough. You can read One Code's
 prompt](https://github.com/IsuruMaduranga/one-code/blob/v0.10.0/profile/text/compaction/index.ts)
 in full.
 
-**Compaction is a cache reset, and that is fine, because it is rare.**
+**Compaction resets the cache for the history, and that is fine, because it is rare.**
 Chapter 5 warned against trimming the array continuously. Compaction is the
 opposite pattern, one deliberate and infrequent jump. You pay one full-price
-re-read of a much smaller array, then return to append-only cached
+read of a much smaller history (an unchanged system prompt and tool list
+can still come from the cache), then return to append-only cached
 operation. Big rare jumps are cheaper and simpler than constant small
 trims.
 
@@ -136,8 +137,8 @@ otherwise repeat every session, at a few hundred tokens of budget.
 across sessions must be written to disk, because the array gets cleared,
 compacted, and truncated. And once memory is a file, the brain can maintain
 it with the tools it already has. When the user says "remember that we use
-pnpm here," the harness needs no memory feature at all. The model appends a
-line to the memory file with `write_file`, and the harness injects that fact
+pnpm here," the harness needs no memory feature at all. The model adds the
+line to the memory file with a file tool, and the harness injects that fact
 into every future session. You get self-maintaining memory from the tool
 loop plus one convention.
 

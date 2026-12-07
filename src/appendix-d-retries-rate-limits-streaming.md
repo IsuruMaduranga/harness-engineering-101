@@ -18,12 +18,12 @@ difference between a demo and a service.
 
 | Failure | Signal | Correct reaction |
 |---|---|---|
-| Overloaded / server error | 500/529, or Anthropic's `overloaded_error` | retry with backoff |
+| Overloaded / server error | 500/503/529, or Anthropic's `overloaded_error` | retry with backoff, unless an `x-should-retry: false` header says not to |
 | Rate limited | 429, often with `retry-after` | wait *what the header says*, then retry |
 | Timeout / connection drop | no response | retry, but safely (see below) |
 | Context too long | 400 with explicit message | do not retry: compact (ch. 6) or fail up |
-| Invalid request | other 400s | do not retry: it's your bug; capture it (ch. 12) |
-| Auth / billing | 401/403, or a 429 whose message says the account is out of credit | stop, tell the human |
+| Invalid request | other 400s | do not retry: it's your bug, or a spend limit you set (read the message); capture it (ch. 12) |
+| Auth / billing | 401/402/403, or a 429 whose message says the account is out of credit | stop, tell the human |
 
 The first discipline is the split between temporary and permanent
 failures. Retrying a 529 is correct; retrying a 400 is a loop that burns
@@ -59,8 +59,9 @@ event: message_delta          → stop_reason, output token usage
 event: message_stop           → the reply is complete
 ```
 
-OpenAI's version is a series of chunks carrying `choices[0].delta`
-fragments; the spelling differs, but the idea is the same. The harness's
+OpenAI's Chat Completions API sends a series of chunks carrying
+`choices[0].delta` fragments, and its Responses API sends typed events such
+as `response.output_text.delta`; the spelling differs, but the idea is the same. The harness's
 job is **accumulation**: append each delta to the block it belongs to, and when
 the stream ends, you hold *exactly* the assistant message a non-streaming
 call would have returned. You append it to the array and continue the loop
@@ -82,15 +83,17 @@ Two complications to know before you meet them:
 - **Streaming stops being optional as requests grow.** Providers enforce
   timeouts on non-streaming requests, and a call with a big context and a
   long output (the kind agents make) can exceed those timeouts. Anthropic
-  requires streaming for large `max_tokens` values, and SDKs stream under
-  the hood for long calls. So a production harness ends up streaming
+  advises streaming for large `max_tokens` values, and its SDK checks that a
+  non-streaming call is not expected to run past ten minutes. So a production harness ends up streaming
   *everything* and accumulating, even when no UI wants the deltas. The toy
   harness gets away without it only because its outputs are modest.
 
 Even for a headless call (one with no UI), streaming gives you a health
-signal: how long the first token takes to arrive. A stream that
-has produced nothing for 60 seconds is distinguishable from a model thinking hard
-(thinking deltas and fine-grained events keep arriving); one connection
+signal: how long the first token takes to arrive. Thinking deltas and `ping`
+events show that the call is alive when they arrive, but neither comes on a
+schedule: with thinking hidden, the default on newer Claude models, a model
+thinking hard can send nothing for a while. So give a silent stream a
+generous limit before you call it dead; one connection
 carries both the answer and the liveness check.
 
 ## What's LLM-specific
@@ -98,8 +101,9 @@ carries both the answer and the liveness check.
 Four things make LLM APIs different from ordinary HTTP services:
 
 **Retries are only safe because the API is stateless.** Chapter 1's
-property earns its keep here: a retried request is *identical* in effect
-to the first attempt, because the server holds nothing. There is no
+property earns its keep here: when the harness sends the whole array
+each time, as the toy does, the server holds nothing from the first attempt,
+so a retry is the same request sent again. There is no
 "did my first attempt half-apply?" problem at the API layer. The trouble
 shows up in your own loop instead: don't execute a tool twice just because a
 retry returned a duplicate-looking reply. Retry at the `call_llm` layer,
@@ -108,9 +112,9 @@ back with a different reply, because sampling varies, and a tool the
 provider ran on its side during the first attempt (chapter 3) can run and
 be billed again.
 
-**Rate limits are measured in tokens as well as requests.** Providers meter
-tokens per minute (input and output separately) next to requests per
-minute, so an agent with a fat
+**Rate limits are measured in tokens as well as requests.** Anthropic, for
+one, meters input tokens and output tokens per minute, separately, next to
+requests per minute, so an agent with a fat
 array exhausts limits at a *request rate that looks tiny*. Counting tokens
 instead of requests connects Appendix D to chapter 6: context bloat shows
 up as 429s. It also means parallel fan-out (chapter 7) multiplies the
@@ -125,8 +129,8 @@ stream as a failed request. Discard the fragment, and never append it to
 the array as if the model said it. (Executing a truncated tool call "best
 effort" is chapter 13's worst case, caused by plumbing.) Then retry the
 whole call. Providers make this affordable: on a retry, the prefix you
-already sent hits the cache (chapter 5), so re-asking costs a fraction of
-the original. Statelessness plus caching is what makes "just retry the
+already sent can be a cache hit (chapter 5), though the retry still pays in
+full for the output it generates again. Statelessness plus caching is what makes "just retry the
 whole thing" the right architecture and not a waste.
 
 **Long requests need long timeouts, and one more distinction.** A
@@ -190,20 +194,24 @@ def call_with_retries(body, max_attempts=6):
             time.sleep(delay)
 ```
 
-`call_once` makes one POST and sorts whatever comes back (a reply, an error
+`call_once` makes one POST and sorts what comes back (a reply, an error
 status, or a dead socket) into either the JSON you wanted or one `ApiError`
-tagged "try again" or "give up". `call_with_retries` runs it in a loop and
-only retries the errors worth retrying. Inside the harness, `call_llm` still
+tagged "try again" or "give up". A reply body that is not JSON, or an error
+body cut off while `call_once` reads it, escapes as a plain exception and ends
+the run, and `call_once` ignores `x-should-retry` and a `retry-after` given as
+a date. `call_with_retries` runs it in a loop and
+retries only network failures and the statuses in `RETRYABLE_STATUS`. Inside the harness, `call_llm` still
 builds the body, sets the cache breakpoint, and prints the usage line; its one
 network call is now `call_with_retries(body)` instead of a bare `urlopen`.
 
 Two lines are easy to get wrong, and the first is `retryable`. A network
 drop, or one of the `RETRYABLE_STATUS` codes, is worth another try; a 400 or
-a 401 is your bug or your key, so the wrapper raises on the first try
+a 401 won't fix itself, so the wrapper raises on the first try
 instead of wasting five attempts and hiding the real error. The second is
 the `except` line: it catches `http.client.HTTPException`, not only
-`urllib.error.URLError`. The most common real drop (`RemoteDisconnected` in
-the middle of a reply) is an `HTTPException`, not a `URLError`, so catching
+`urllib.error.URLError`. Two real drops (`RemoteDisconnected` when the
+server closes the connection before it answers, and `IncompleteRead` in the
+middle of a reply) are `HTTPException`s, not `URLError`s, so catching
 only `URLError` misses the crash you wrote the retry loop to handle.
 
 Then there are the two policies that don't fit in a function: a token-aware

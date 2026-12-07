@@ -2,7 +2,7 @@
 """Harness v2: tools. A menu of functions + a dispatch table.
 
 Chapter 3 of Harness Engineering 101.
-Handles ONE tool call per user turn (the limitation chapter 4 fixes).
+Handles ONE round of tool calls per user turn (the limit chapter 4 lifts).
 """
 import json
 import os

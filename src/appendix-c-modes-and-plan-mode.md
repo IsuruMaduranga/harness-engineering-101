@@ -17,7 +17,9 @@ transfers anywhere, but the worked example is code.
 
 The defining property is that **a mode changes what the harness will do,
 not what the model is.** The brain and the array mechanics stay the same;
-only the rules at the gate change. Here is a typical set of modes for a
+only the rules at the gate change. (A routing setting can still tie a model
+to a mode: Claude Code's `opusplan` plans with Opus and switches to Sonnet to
+carry the plan out.) Here is a typical set of modes for a
 coding agent:
 
 | Mode | Reads | Edits in project | Shell / risky | Meaning |
@@ -84,7 +86,8 @@ Plan mode is useful for four reasons:
   is also *detectable*: a hook or reflex can flag "editing a file the plan
   never mentioned."
 - **Interruption becomes cheap.** Approve-then-execute has a natural
-  checkpoint: rejecting the plan costs nothing compared to undoing a
+  checkpoint: if the gate kept the body read-only while the agent planned,
+  rejecting the plan costs nothing compared to undoing a
   half-applied change. In the transaction terms of Appendix B, plan mode
   makes the intention itself the first transaction.
 

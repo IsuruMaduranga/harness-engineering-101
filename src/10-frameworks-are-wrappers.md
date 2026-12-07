@@ -33,7 +33,7 @@ looks mysterious.
 | Structured output parser | a forced tool call | ch. 3, sidebar |
 | Agent / AgentExecutor | the while loop over stop_reason | ch. 4 |
 | ReAct agent | the same loop for models without tool training | ch. 4 |
-| Multi-agent / crew / handoff | the loop, called as a function with a fresh array | ch. 7 |
+| Multi-agent / crew / handoff | the loop, called as a function with a fresh array (a handoff passes the conversation to another agent instead) | ch. 7 |
 | Middleware / callbacks | code at the append points of the array | ch. 8 |
 | Human-in-the-loop node | an `ask_user` tool, or an approval gate | ch. 3, 13 |
 | Retriever | a search that pastes results into the array | ch. 15 |

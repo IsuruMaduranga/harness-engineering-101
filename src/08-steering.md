@@ -23,7 +23,8 @@ turn. In an agent running forty rounds unattended, the drift builds up. The
 harness needs a way to talk to the brain *while the loop runs*.
 
 **The patch:** the harness writes messages into the array itself, on the
-user channel, clearly labeled as coming from the machinery rather than the
+user channel (or, on some newer models, as a system message in the middle
+of the conversation), clearly labeled as coming from the machinery rather than the
 person. Coding agents such as Claude Code call these **system reminders**,
 and this chapter is
 about that mechanism and its most useful special case, the todo list.
@@ -56,10 +57,12 @@ training has seen the convention. The system prompt typically also explains it
 This is "system" information, but it goes on the user channel instead of
 in the system prompt. There are three reasons, all from earlier chapters:
 
-1. **Caching.** Editing the system prompt invalidates the entire cached
-   array. Appending a block costs only itself (chapter 5).
-2. **Position.** Models attend most reliably to recent tokens. A rule
-   restated at the bottom beats a rule buried at the top. That's also why a
+1. **Caching.** Editing the system prompt invalidates the cache from the
+   system prompt onward, which is nearly the whole array. Appending a block
+   keeps the cached prefix (chapter 5).
+2. **Position.** In a long input, models attend most reliably to the start
+   and the end, and the start is frozen. A rule restated at the bottom
+   beats a rule left only at the top. That's also why a
    reminder actually fixes context rot, instead of just passing a message
    along.
 3. **Timing.** The system prompt is set per request, but what you usually
@@ -135,8 +138,8 @@ cleanest example of self-steering I have.
 
 ## Steering the other brain: OpenAI's developer role
 
-The `developer` role in OpenAI's newer API is distinct from `user` and the
-now-deprecated `system` name. It carries messages from the application
+The `developer` role in OpenAI's newer API is distinct from `user`, and
+replaces the older `system` role for o1 and newer models. It carries messages from the application
 author, with authority above the user's and below the platform's. If you are
 targeting OpenAI models, the harness can send mid-conversation guidance as a
 developer message instead of a tagged block inside a user message. That is

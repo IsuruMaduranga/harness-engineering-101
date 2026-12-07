@@ -97,7 +97,8 @@ Good delegation targets:
 - **Parallel independent chunks.** To review five files for the same issue,
   you run five subagents and get five clean summaries. They can run
   concurrently, because each has its own array. Once subagents exist,
-  fan-out (running several tasks in parallel) needs no new machinery.
+  fan-out (running several tasks in parallel) needs only a harness that
+  starts them together. The toy runs them one after another.
 
 Poor delegation targets:
 

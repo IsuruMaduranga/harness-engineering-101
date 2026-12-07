@@ -37,14 +37,17 @@ so far. On your next request, the provider compares your new array against
 the stored one, front to back, finds the longest matching **prefix**, and
 skips recomputing it. Only the new tail gets processed at full price.
 
-Cached tokens cost roughly 10% of normal input price on [Anthropic](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) (cached
+Cached tokens cost 10% of normal input price on most [Anthropic](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) models,
+and 5% or less on some newer ones such as Sonnet 5.5 (cached
 input is similarly discounted on [OpenAI](https://developers.openai.com/api/docs/guides/prompt-caching), which caches automatically). So the
 economics of the agent loop become:
 
-- **Round 1:** process 10,000 tokens, full price. Cache them.
+- **Round 1:** process 10,000 tokens, full price. Cache them (Anthropic
+  adds 25% to write new tokens to the cache).
 - **Round 2:** the first 10,000 tokens match the cache. Pay 10% for those,
-  full price only for the new 2,000.
-- **Round 40:** pay 10% on 86,000 cached tokens, full price on 2,000 new.
+  full price (plus that write charge) only for the new 2,000.
+- **Round 40:** pay 10% on 86,000 cached tokens, full price (plus the
+  write charge) on 2,000 new.
 
 The conversation, the model and the replies don't change, but the cost drops
 by about 80 to 90 percent. Latency drops a lot too, because the provider
@@ -71,8 +74,8 @@ price, even if the remaining 80,000 tokens are identical. So the rule is:
 
 On newer Claude models the rule is about more than money. The model's
 thinking blocks are signed against everything that came before them. An edit
-above the append point can make the API reject the request, or drop the
-earlier thinking without telling you.
+above the append point can make the API reject the request, or let the
+model read thinking about text that has since changed, with no error.
 
 The rule sounds easy to follow, but it's also easy to break. I have broken
 it many times, including in One Code, and I still do now and then. Here are
@@ -83,7 +86,7 @@ the classic accidental cache-busters:
   the date, keep it stable (the date, not the second), or inject it low in
   the array.
 - **Reordering tools.** Tool schemas are part of the prefix. If you build
-  the tool list from an unordered dict, so it serializes in a different
+  the tool list from an unordered source such as a set, so it serializes in a different
   order per process, the cache is gone. Sort your tools.
 - **Changing the tool list between turns.** I found this one recently in
   WSO2 BI Copilot. Users can turn MCP servers (chapter 11) on and off, and
@@ -114,7 +117,8 @@ stays byte-stable across turns unless something genuinely changed.
 Payload-capture tests (chapter 12) check this, because one careless byte
 near the top causes a 10x price increase with no error or visible failure.
 You pay full price on every request and only notice if you track your
-cache-hit rate. API responses report `cache_read_input_tokens`, and that
+cache-hit rate. Anthropic's responses report `cache_read_input_tokens`
+(OpenAI's call it `cached_tokens`), and that
 number should account for most of your input tokens on every round after the
 first.
 
@@ -135,7 +139,7 @@ one and the discount appears. You don't have to configure anything. Measure
 it anyway, because the automatic cache does not always reach the end of your
 request.
 
-Anthropic makes it explicit. You mark up to four **cache breakpoints** in
+Anthropic lets you make it explicit. You mark up to four **cache breakpoints** in
 the array with `cache_control` markers:
 
 ```json
@@ -143,7 +147,10 @@ the array with `cache_control` markers:
  "cache_control": {"type": "ephemeral"}}
 ```
 
-A breakpoint says "cache everything up to and including this block." The
+A breakpoint says "cache everything up to and including this block." (Anthropic
+also offers automatic caching: one `cache_control` field at the top level
+of the request, and the provider puts a breakpoint on the last cacheable
+block for you.) The
 natural layout for an agent has breakpoints at the stable boundaries:
 
 ```mermaid
@@ -177,8 +184,9 @@ it only works if your harness keeps the prefix stable.
 ## Cache lifetime, briefly
 
 Caches expire. Anthropic's default entries live about 5 minutes (refreshed
-on every hit; a paid 1-hour option exists). OpenAI's live several minutes to
-an hour depending on load. For an active agent loop this does not matter,
+on every hit; a paid 1-hour option exists). On OpenAI's newer models an
+entry lasts at least 30 minutes by default, and older models have their
+own rules. For an active agent loop this does not matter,
 because rounds are seconds apart and the cache stays hot. It hurts during
 the *human* pause. A user who reads your agent's answer for ten minutes and
 then replies pays for the whole array again at full price or more: on
@@ -198,7 +206,7 @@ cheap, and you pay if you touch it. The bottom is fluid, and all new
 information lands there. Every later chapter respects this gradient:
 
 - Context management (chapter 6) trims in rare, deliberate jumps because
-  every trim is a cache reset.
+  every trim loses the cache from that point on.
 - Steering (chapter 8) injects at the bottom, never edits the top.
 - In One Code, memory and instructions ride in the *first user message*
   rather than the system prompt, partly so the system prompt can stay
@@ -208,9 +216,9 @@ information lands there. Every later chapter respects this gradient:
 ## What you now know
 
 - Prefix caching matches your array byte for byte from the front and
-  discounts the matched part by about 90%.
+  discounts the matched part, by 90% at this chapter's rate.
 - Appending keeps the cache. Changing anything above the append point loses
-  it for everything below, and nothing tells you.
+  it for everything below, and no error tells you.
 - Watch `cache_read_input_tokens`. A low cache-hit rate is an expensive bug.
 
 Part I is complete: the wire, the brain, tools, the loop, and the economics.

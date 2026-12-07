@@ -65,7 +65,7 @@ arguments:
 }
 ```
 
-The description is the only documentation the model gets, and writing good
+The description is the main documentation the model gets, and writing good
 tool descriptions is real prompt engineering. A vague description leads to
 wrong usage.
 
@@ -199,7 +199,9 @@ decision, not a tool, and it gets its own chapter (13).
 > `{"sentiment": "negative", "score": 0.87}`. Providers offer JSON modes
 > for this. But the oldest reliable trick still works: define one tool
 > named `report_answer` whose input schema is your desired output format,
-> and force the model to call it. The tool executes nothing; its arguments
+> and force the model to call it. Some models, Sonnet 5.5 among them,
+> reject a forced call, so use the provider's JSON mode there.
+> The tool executes nothing; its arguments
 > *are* the output. Structured output and tool calling are the same trained
 > skill pointed at different goals: one asks for action, the other for
 > shape.
@@ -207,7 +209,7 @@ decision, not a tool, and it gets its own chapter (13).
 > **Sidebar: server-side tools.** Some tools run without any harness code.
 > Ask Anthropic's API for `web_search` and the *provider's* infrastructure
 > executes the search during the request, inserts the results into the
-> conversation, and bills you for the tokens. The array you get back shows
+> conversation, and bills you per search as well as for the tokens. The array you get back shows
 > the tool round already resolved. The contract is the same, but the
 > provider's body did the work, with limbs you did not build. The tradeoff
 > is control: you cannot block, log, or modify a server-side tool call while

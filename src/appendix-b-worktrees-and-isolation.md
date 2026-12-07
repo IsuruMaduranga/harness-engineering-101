@@ -21,7 +21,7 @@ deliberately.**
 ## Git worktrees: cheap parallel worlds
 
 For coding agents the mechanism already exists in git. A **worktree**
-(`git worktree add ../task-a branch-a`) is an additional checkout of the
+(`git worktree add -b branch-a ../task-a`) is an additional checkout of the
 same repository in another directory. Because it shares the object store,
 creating one is fast and cheap, unlike a full clone. Each agent gets:
 
@@ -37,13 +37,17 @@ reports done, the *merge* is its own deliberate step: show the human a diff,
 or run tests, then `git merge` / rebase, then remove the worktree. If the
 child failed or went wrong, removal is the whole cleanup: the main tree
 never saw a byte of the mess. An unchanged worktree can be deleted
-automatically, while a changed one can be kept for review.
+automatically, while a changed one can be kept for review. Git doesn't count
+ignored files, such as build output, as changes, so copy out any you want
+before the cleanup.
 
 Claude Code offers worktree isolation as an option when it starts a
 subagent, and for the main session;
 [One Code](https://github.com/IsuruMaduranga/one-code) implements the same.
 Both make isolation *opt-in per task*, because worktrees have a cost
-(below), and read-only errands don't need them.
+(below), and read-only errands don't need them. (A background session in
+Claude Code is the exception: by default it moves into a worktree before it
+edits files.)
 
 ## What worktrees don't isolate
 
@@ -85,8 +89,8 @@ radius, implemented as workflow rather than walls).
 Context isolation (chapter 7) and world isolation are two separate things;
 you need world isolation the moment writers run in parallel. Git worktrees
 are the cheap, natural unit for code: directory + branch per agent,
-deliberate merge, trivial cleanup. They do not isolate runtime or untracked
-state, and they are one rung on a spectrum that ends at VMs. The principle
+deliberate merge, trivial cleanup. They leave the runtime shared and start
+without your untracked state, and they are one rung on a spectrum that ends at VMs. The principle
 underneath is transactions: let agents propose in private, and make the
 integration a visible step a human can approve.
 

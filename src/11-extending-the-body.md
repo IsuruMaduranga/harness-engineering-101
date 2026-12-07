@@ -52,10 +52,10 @@ flowchart LR
 ```
 
 So the entire trick is that the dispatch table from chapter 3 got a
-network hop. The model cannot tell a built-in tool from an MCP tool; both
-are schemas in, results out. What MCP changed is the economics: anyone can
+network hop. Apart from the prefix on its name, an MCP tool looks to the
+model like a built-in one; both are schemas in, results out. What MCP changed is the economics: anyone can
 write the Jira integration once, and it works in every MCP-speaking
-harness. Tools became an ecosystem instead of a feature list.
+harness that supports its transport and protocol revision. Tools became an ecosystem instead of a feature list.
 
 I want to add two working notes about MCP. First, MCP servers also offer
 *resources* (readable data, like files) and *prompts* (reusable
@@ -82,8 +82,8 @@ serious waste of budget.
 A **skill** avoids that waste: a folder holding a markdown file of
 instructions (plus optional scripts and templates), with a name and a
 one-line description. At session start, the harness injects *only the
-names and descriptions*: a menu, a few hundred tokens for dozens of
-skills. When a task matches a skill, the model asks for it with a `skill`
+names and descriptions*: a menu, about a hundred tokens per
+skill. When a task matches a skill, the model asks for it with a `skill`
 tool call (or the user types `/release`). Only *then* does the full body
 of instructions enter the array for the model to follow.
 
@@ -109,8 +109,11 @@ the time, the harness can represent the tool with something much smaller:
 a name, or nothing at all.
 
 **Deferred tool loading** (Anthropic's Tool Search, and equivalents) works
-like the skills menu, one level down. The array carries a compact list of
-deferred tool *names* plus one real tool: `tool_search`. When the model
+like the skills menu, one level down. In a harness that builds it, the array carries a compact
+list of deferred tool *names* plus one real tool, say `tool_search`.
+(Anthropic's native version takes every full definition in the request but
+shows the model only its searcher, the tools you did not defer, and the
+tools it has found.) When the model
 needs, say, spreadsheet capabilities, it searches. The harness returns the
 matching schemas and, on providers that support deferred loading,
 activates them for later requests. A hundred connected tools ride as a
@@ -151,11 +154,11 @@ skills, and deferral all extend what the *brain* can choose to do, while a
 **hook** extends what the body does *regardless of what the brain
 chooses*.
 
-A hook is a user-supplied script bound to a lifecycle event of the loop.
+A hook is a user-supplied handler, usually a script, bound to a lifecycle event of the loop.
 The harness defines the events; Claude Code's set is a good reference:
 before a tool call, after a tool call, when the user submits a prompt,
 when the turn ends, when the session starts, and so on. At each event, the
-harness runs the script and writes a JSON description of the event to
+harness runs a script hook and writes a JSON description of the event to
 stdin. The script's exit code and output can do one of three things:
 *observe* (log it), *augment* (add a message, injected as chapter 8
 steering), or *veto* (block the tool call and tell the model why). Some
@@ -167,7 +170,8 @@ because the model is probabilistic. "Always run the formatter after
 editing" as a system-prompt instruction happens most of the time, say 97%;
 as an
 after-edit hook, it happens 100% of the time, because it is code bound to
-an event instead of a request to a brain.
+an event instead of a request to a brain. A hook can still fail, so have
+it report its failures.
 Hooks are how users install *guarantees*: policy ("block any tool call
 touching `.env`"), hygiene (auto-format, auto-lint), integration (notify a
 dashboard). The harness's own guardrails in chapter 13 are the same

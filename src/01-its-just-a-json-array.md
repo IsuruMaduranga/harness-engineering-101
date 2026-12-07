@@ -18,7 +18,7 @@ fact. Every agent you have seen, including the one that edits your code and
 files your pull requests, is a program that builds a JSON array, POSTs it,
 reads the reply, updates the array, and POSTs it again.
 
-The LLM is the brain, and it can receive text and emit text, nothing else.
+The LLM is the brain, and it can read what you send and write a reply, nothing else.
 Whenever it appears to *do* something in the world, some other program
 actually did it. That program is the **harness**: the body around the brain.
 The only channel between brain and body is the JSON array.
@@ -107,10 +107,11 @@ sequenceDiagram
 Once this clicks, a lot of the field gets simpler:
 
 - "Conversation memory" is your program keeping a list.
-- "The model forgot something" means the thing fell out of the array.
+- "The model forgot something" means the thing fell out of the array,
+  or got lost in a long one (chapter 6).
 - "Context management" means deciding what goes in the array.
 - "The context window" is the maximum size of the array.
-- Cost scales with the array, and you resend it every turn. That becomes
+- Cost scales with the array, and the toy resends it every turn. That becomes
   chapter 5.
 
 One useful consequence is that sessions are just files. When a coding
@@ -121,7 +122,7 @@ appending. When you type `/clear`, the implementation is essentially:
 messages = []
 ```
 
-There is no server-side session to reset. Claude Code stores sessions in a
+In the toy, there is no server-side session to reset. Claude Code stores sessions in a
 local directory as JSONL files (JSON Lines, one object per line). If you
 have built a to-do app, you already know how to build session management for
 an AI agent.
@@ -136,14 +137,14 @@ models are *trained* to treat each role differently (chapter 2 explains what
   it is and what rules it follows. The model is trained to give these
   instructions more weight than user text. Anthropic puts them in a
   top-level `system` field. OpenAI uses a message with role `system`,
-  renamed `developer` in its newer Responses API. All three spellings mean
+  or `developer`, which its newer models prefer. All three spellings mean
   the same thing, a privileged channel for the harness author.
 - **`user`**: the human's turn. Later in the series you will see the
   harness itself use this channel to inject information mid-conversation.
 - **`assistant`**: the model's own earlier turns. You wrote none of these,
   but you store and resend all of them. You can even edit them before
   resending, and the model can't tell. (There is one exception. Newer models
-  sign their thinking blocks, and the provider rejects an edit above a
+  sign their thinking blocks, and the provider can reject an edit above a
   signed block. Chapter 5 comes back to it.) Editing past replies becomes a
   debugging tool in chapter 12 and a safety question in chapter 13.
 - **Tool results**: the outcome of actions, which we will add in chapter 3.
@@ -206,14 +207,15 @@ The differences worth knowing:
 
 | | Anthropic | OpenAI (Chat Completions) |
 |---|---|---|
-| System prompt | top-level `system` field | first message, role `system` |
+| System prompt | top-level `system` field | first message, role `system` or `developer` |
 | Reply location | `response.content` (list of blocks) | `response.choices[0].message` |
 | Tool results | `tool_result` block in a `user` message | separate `tool` role message |
-| Turn rules | strict: each `tool_use` must be answered by its `tool_result` in the next message | looser |
+| Turn rules | strict: each `tool_use` must be answered by its `tool_result` in the next message | strict too: each tool call is answered by a `tool` message carrying its `tool_call_id` |
 
 OpenAI's newer Responses API reshuffles the format again: `input` instead of
-`messages`, a `developer` role, and an optional server-side conversation
-store. That store is a real departure from statelessness: the provider
+`messages`, a `developer` role, an optional server-side conversation
+store, and on some newer models (including the one above) the only way to
+call tools. That store is a real departure from statelessness: the provider
 offers to keep the array for you. Anthropic has started to offer something
 similar. Gemini has its own spelling. All of them are an ordered list of
 role-tagged blocks that is sent whole and continued once.

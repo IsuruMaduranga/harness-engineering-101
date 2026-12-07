@@ -38,7 +38,8 @@ almost surprisingly well suited to the loop from chapter 4:
   loop was specific to this one domain.)
 - **Mistakes are reversible.** Chapter 13's recoverability layer comes
   almost for free: nearly all of the world state is files in a
-  version-controlled directory. `git checkout` undoes an afternoon of work
+  version-controlled directory. Commit before the agent starts, and
+  `git checkout <that commit> -- .` undoes an afternoon of its work
   on tracked files. What a command changes outside the repository has no
   such undo. Compare a robotics harness, where the
   world has no undo, and notice how much of chapter 13 the filesystem
@@ -89,10 +90,13 @@ large. Go-to-definition and find-references can similarly replace expensive
 grep-and-read trips with precise single answers.
 
 **Git as an organ.** The terminal already lets the agent run git. The
-harness goes further, leaning on git *itself*: it snapshots state so chapter
-13's recoverability holds, shows the user diffs of what changed, allows
+harness goes further, leaning on git *itself*: it snapshots state (with git or
+with its own copies) so chapter 13's recoverability holds, shows the user
+diffs of what changed, allows
 auto-approval only when changes can be undone, and fences parallel agents
-into worktrees (Appendix B).
+into worktrees (Appendix B). Claude Code's own copies cover only the files
+its edit tools change, so a file only the shell touched has no snapshot
+there.
 
 Beyond these come the coding-specific deployments of everything else you
 have seen: read-tracking reflexes on edits (chapter 13's file tracker),

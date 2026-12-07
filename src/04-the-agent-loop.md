@@ -6,7 +6,7 @@
 
 ---
 
-**The failure:** v2 of our harness executes one tool call, lets the model
+**The failure:** v2 of our harness executes one round of tool calls, lets the model
 react, and hands control back to the human. Ask it to "find the bug in this
 project and fix it" and it stalls after the first step, because step two
 needs the result of step one, and nobody is there to keep the conversation
@@ -60,9 +60,10 @@ generating. The loop decides what to do next based on this field:
 | `tool_use` | "I want tools run" | execute, append results, continue |
 | `end_turn` | "I'm done" | exit loop, show the user the text |
 | `max_tokens` | reply hit the length cap | reply was cut off; handle it (retry with a higher limit, or continue) |
-| `refusal` / safety | model declined | exit, show the message |
+| `refusal` / safety | model declined | exit, tell the user, drop any partial reply |
 
-At the core there are two states: `tool_use` means the turn is still in
+The toy's loop treats every stop reason except `tool_use` as the end of
+the turn, so at the core there are two states: `tool_use` means the turn is still in
 progress; `end_turn` means the brain considers the task done. A "turn" in
 an agent is one user request plus however many model+tool rounds the loop
 runs before `end_turn`, not one API call. A single "fix the tests" turn
@@ -148,7 +149,8 @@ the weights, keeping the cycle while dropping the string parsing. Second, in
 practice, when you see a framework or tutorial teaching ReAct-style
 prompting today, you are looking at a technique for models that lack tool
 training, or at a tutorial older than it looks. With a modern model you get
-the Thought (as thinking blocks), the Action (as tool_use blocks), and the
+the Thought (as thinking blocks, though some APIs leave out their text
+unless you ask for it), the Action (as tool_use blocks), and the
 loop, natively.
 
 ## The toy harness, v3
@@ -172,7 +174,7 @@ def run_turn(messages):
         results = []                                 # run EVERY requested tool
         for block in reply["content"]:
             if block["type"] == "tool_use":
-                print(f"[tool] {block['name']}({json.dumps(block['input'])})")
+                print(f"[tool] {block['name']}({json.dumps(block['input'])[:120]})")
                 results.append({
                     "type": "tool_result",
                     "tool_use_id": block["id"],

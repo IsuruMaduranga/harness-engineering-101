@@ -76,20 +76,25 @@ misplaced.
 
 The response's `usage` block reports how the input was billed, including
 `cache_read_input_tokens`. This is where you verify that chapter 5's
-caching actually works. On any round after the first, cache reads should be
-nearly the whole input. So plot that number, or print it per round:
+caching actually works. With a breakpoint that moves to the newest message
+each round, cache reads on any round after the first should cover nearly all
+of the previous request. (The toy's one mark sits on the system prompt, so
+its reads cover only the tools and the system prompt.) So plot that number,
+or print it per round next to the total input (on Anthropic, `input_tokens`
+plus the two cache counts):
 
 ```
-round 12: input 84,213 | cache_read 82,900 ✓
-round 13: input 86,120 | cache_read 0      ← something rewrote the prefix
+round 12: total input 84,213 | cache_read 82,900 ✓
+round 13: total input 86,120 | cache_read 0      ← a miss: find the cause
 ```
 
-That second line catches a silent 10x cost bug in real time, and *nothing
+That second line catches a silent cost bug in real time, and *nothing
 else shows it*. There's no error and no behavior change; it only costs
 money. The cause could be a timestamp that crept into the system prompt, a
 tool list serialized in a different order, or some feature that "helpfully"
 edited an old message. Before you hunt, diff the two captured requests. If
-the bytes are identical, the miss was on the provider's side, which happens
+the bytes are identical, the cache may have expired between the rounds (after
+five minutes by default), or the miss was on the provider's side, which happens
 sometimes. Production harnesses watch `cache_read_input_tokens`
 continuously.
 [One Code](https://github.com/IsuruMaduranga/one-code) shows the cache-hit
@@ -100,7 +105,8 @@ while the session runs instead of finding it in a postmortem.
 
 Statelessness (chapter 1) pays off for debugging here. The provider keeps
 nothing, and the request is the entire world state, so a captured request
-is a *perfect reproduction case*. Load the JSON, resend it, and you re-run
+is a *perfect reproduction case*, unless it points at something the provider
+stores for you, such as a file uploaded once and named by its ID. Load the JSON, resend it, and you re-run
 the exact moment of the bug without setting up a session or writing "steps
 to reproduce."
 
@@ -118,8 +124,10 @@ tell," used as a lab technique: you can edit *history itself* and
 ask "what would you have done if the past were this instead?" (Sampling is
 random, so run the interesting cases a few times; setting temperature to 0
 reduces that randomness further where the model allows it. On models that
-sign their thinking blocks, remove those blocks before you edit the request,
-or the provider rejects it.) A `replay.py` that loads, optionally tweaks,
+sign their thinking blocks, a change ahead of a thinking block can get the
+request rejected. You can drop the thinking of finished turns, but a tool-use
+turn still in progress needs its thinking unchanged, so end the replayed
+request just before that turn and let the model write it again.) A `replay.py` that loads, optionally tweaks,
 and resends a captured request is thirty lines, and it converts prompt
 debugging from folklore ("try rewording it?") into experiments.
 
@@ -182,8 +190,8 @@ you debug, and the UI makes it more convenient to look at.
 
 - When the model misbehaves, look at the request it actually received before
   blaming the model.
-- Capture requests and responses at the last point before the wire. Captures
-  replay exactly, so you can edit one and rerun it.
+- Capture requests and responses at the last point before the wire. You can
+  resend a capture, edited or not, to rerun that moment.
 - Pin the array in tests, and watch `cache_read_input_tokens` for silent
   cost bugs.
 
